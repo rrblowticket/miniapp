@@ -1,9 +1,26 @@
-import { Download, Moon, Share, Smartphone, Sun, Trash2, Type } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  Moon,
+  Share,
+  Smartphone,
+  Sun,
+  Trash2,
+  Type,
+  Upload,
+} from 'lucide-react';
 import { APP_CONFIG } from '../config/app.config';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import { ERROR_CODES } from '../data/error-codes';
-import { exportJsonFile, type AppPersistState } from '../services/storage';
-import type { FontScale, ThemeMode } from '../types/knowledge';
+import { usePwaInstall } from '../hooks/usePwaInstall';
+import {
+  exportJsonFile,
+  validateBackupPayload,
+  type AppPersistState,
+} from '../services/storage';
+import type { AppRoute, FontScale, ThemeMode } from '../types/knowledge';
 
 interface SettingsPageProps {
   theme: ThemeMode;
@@ -11,7 +28,9 @@ interface SettingsPageProps {
   state: AppPersistState;
   onChangeTheme: (theme: ThemeMode) => void;
   onChangeFontScale: (scale: FontScale) => void;
+  onRestoreBackup: (restored: AppPersistState) => void;
   onResetAllData: () => void;
+  onNavigate: (route: AppRoute) => void;
 }
 
 export function SettingsPage({
@@ -20,16 +39,50 @@ export function SettingsPage({
   state,
   onChangeTheme,
   onChangeFontScale,
+  onRestoreBackup,
   onResetAllData,
+  onNavigate,
 }: SettingsPageProps) {
+  const { canPromptInstall, isInstalled, promptInstall } = usePwaInstall();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const valid = validateBackupPayload(text);
+      if (!valid) {
+        setFeedback('Arquivo inválido. Use um backup JSON gerado pelo Diagnóstico Split Pro.');
+        return;
+      }
+      onRestoreBackup(valid);
+      setFeedback('Backup restaurado com sucesso no armazenamento local (IndexedDB).');
+    } catch {
+      setFeedback('Não foi possível ler o arquivo selecionado.');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   return (
     <div className="animate-view space-y-5">
       <div>
         <h1 className="text-xl font-extrabold text-primary-theme">Configurações</h1>
         <p className="text-xs text-muted-theme mt-0.5">
-          Aparência, instalação PWA, gerenciamento de dados e transparência da base.
+          Aparência, instalação PWA, backup/restauração (IndexedDB) e acesso ao painel de revisão.
         </p>
       </div>
+
+      {feedback && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#0EA5E9]/40 bg-[#0EA5E9]/10 px-3.5 py-2.5 text-xs font-semibold text-[#38BDF8]"
+        >
+          {feedback}
+        </div>
+      )}
 
       {/* Aparência */}
       <section className="app-card rounded-2xl p-4 space-y-4">
@@ -65,8 +118,7 @@ export function SettingsPage({
 
         <div className="space-y-2 border-t border-theme pt-3">
           <p className="inline-flex items-center gap-1.5 text-sm font-bold text-primary-theme">
-            <Type className="h-4 w-4 text-[#0EA5E9]" />
-            Tamanho da fonte
+            <Type className="h-4 w-4 text-[#0EA5E9]" /> Tamanho da fonte
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -97,10 +149,28 @@ export function SettingsPage({
 
       {/* Instalação PWA */}
       <section className="app-card rounded-2xl p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Smartphone className="h-5 w-5 text-[#0EA5E9]" />
-          <h2 className="text-sm font-bold text-primary-theme">Instalar na tela inicial (PWA)</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-5 w-5 text-[#0EA5E9]" />
+            <h2 className="text-sm font-bold text-primary-theme">Instalar na tela inicial (PWA)</h2>
+          </div>
+          {isInstalled && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#22C55E]">
+              <CheckCircle2 className="h-4 w-4" /> Instalado
+            </span>
+          )}
         </div>
+
+        {canPromptInstall && (
+          <button
+            type="button"
+            onClick={() => void promptInstall()}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#22C55E] text-xs font-bold text-[#091D30]"
+          >
+            <Download className="h-4 w-4" /> Instalar app agora
+          </button>
+        )}
+
         <div className="grid gap-2 sm:grid-cols-2 text-xs leading-relaxed text-secondary-theme">
           <div className="rounded-xl border border-theme p-3">
             <p className="font-bold text-[#22C55E] inline-flex items-center gap-1">
@@ -117,23 +187,64 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* Gerenciamento de dados */}
+      {/* Painel de gestão e revisão */}
+      <section className="app-card rounded-2xl p-4 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5 text-[#F59E0B]" />
+          <h2 className="text-sm font-bold text-primary-theme">Gestão e revisão técnica</h2>
+        </div>
+        <p className="text-xs text-secondary-theme">
+          Organize rascunhos, filtre pendências e exporte o pacote de revisão para o especialista.
+        </p>
+        <button
+          id="open-review-panel-btn"
+          type="button"
+          onClick={() => onNavigate('revisao')}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 text-xs font-bold text-amber-300"
+        >
+          Abrir painel de preparação
+        </button>
+      </section>
+
+      {/* Backup e restauração */}
       <section className="app-card rounded-2xl p-4 space-y-3">
-        <h2 className="text-sm font-bold text-primary-theme">Dados locais</h2>
+        <h2 className="text-sm font-bold text-primary-theme">Dados locais (IndexedDB)</h2>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => exportJsonFile('backup-split-pro-v2.json', state)}
+            onClick={() => {
+              exportJsonFile('backup-split-pro-v2.json', state);
+              setFeedback('Backup JSON exportado.');
+            }}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0EA5E9] px-4 text-xs font-bold text-[#091D30]"
           >
-            <Download className="h-4 w-4" /> Exportar backup JSON
+            <Download className="h-4 w-4" /> Exportar backup
           </button>
+
           <button
             type="button"
-            onClick={onResetAllData}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-theme px-4 text-xs font-bold text-primary-theme"
+          >
+            <Upload className="h-4 w-4" /> Restaurar backup
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            onChange={(e) => void handleImportFile(e)}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              onResetAllData();
+              setFeedback('Dados locais limpos.');
+            }}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DC2626]/50 bg-[#DC2626]/10 px-4 text-xs font-bold text-red-400"
           >
-            <Trash2 className="h-4 w-4" /> Limpar dados locais
+            <Trash2 className="h-4 w-4" /> Limpar dados
           </button>
         </div>
       </section>

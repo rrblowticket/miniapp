@@ -153,7 +153,8 @@ export type AppRoute =
   | 'biblioteca'
   | 'ferramentas'
   | 'salvos'
-  | 'configuracoes';
+  | 'configuracoes'
+  | 'revisao';
 
 export type ThemeMode = 'dark' | 'light';
 export type FontScale = 'normal' | 'large';
