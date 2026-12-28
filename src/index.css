@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  --color-app-bg: #0B1220;
+  --color-card-bg: #131C31;
+  --color-card-elevated: #1A2540;
+  --color-app-border: #24324E;
+  --color-accent: #0EA5E9;
+  --color-accent-hover: #38BDF8;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  background-color: #0B1220;
+  color: #F1F5F9;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background-color: #0B1220;
+  font-family: var(--font-sans);
+  overscroll-behavior-y: contain;
+}
+
+/* Barra de rolagem sutil para chips horizontais */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Safe area para iPhones com notch / home indicator */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Transição leve ao abrir detalhe ou trocar aba */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-slide {
+  animation: fadeSlideUp 0.2s ease-out;
+}
