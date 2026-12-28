@@ -1,122 +1,202 @@
-import { useState } from 'react';
-import { BottomNav } from './components/BottomNav';
-import { CalculatorsTab } from './components/CalculatorsTab';
-import { DiagnosticDetail } from './components/DiagnosticDetail';
-import { DiagnosticsTab } from './components/DiagnosticsTab';
-import { ErrorCodesTab } from './components/ErrorCodesTab';
-import { Header } from './components/Header';
-import { SavedTab } from './components/SavedTab';
-import { useLocalStorage } from './hooks/useLocalStorage';
-import type { AppTab, DiagnosticItem } from './types';
-
-const TAB_SUBTITLES: Record<AppTab, string> = {
-  diagnosticos: 'Sintomas e checklists de campo',
-  codigos: 'Códigos Split e Inverter',
-  calculadoras: 'BTUs e referência elétrica',
-  salvos: 'Favoritos e instalação PWA',
-};
+import { useEffect, useState } from 'react';
+import { AppShell } from './components/AppShell';
+import { CardDetailPage } from './pages/CardDetailPage';
+import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { ErrorCodesPage } from './pages/ErrorCodesPage';
+import { HomePage } from './pages/HomePage';
+import { LibraryPage } from './pages/LibraryPage';
+import { SavedHistoryPage } from './pages/SavedHistoryPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { ToolsPage } from './pages/ToolsPage';
+import {
+  DEFAULT_STATE,
+  loadAppState,
+  saveAppState,
+  type AppPersistState,
+} from './services/storage';
+import type { AppRoute, KnowledgeCard, ServiceRecord } from './types/knowledge';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('diagnosticos');
-  const [selectedDiagnostic, setSelectedDiagnostic] =
-    useState<DiagnosticItem | null>(null);
-  const [savedIds, setSavedIds] = useLocalStorage<string[]>(
-    'dsp:saved-diagnostics',
-    []
-  );
-  const [checkProgress, setCheckProgress] = useLocalStorage<
-    Record<string, number[]>
-  >('dsp:checklist-progress', {});
+  const [state, setState] = useState<AppPersistState>(loadAppState);
+  const [route, setRoute] = useState<AppRoute>('inicio');
+  const [selectedCard, setSelectedCard] = useState<KnowledgeCard | null>(null);
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [initialDiagCategory, setInitialDiagCategory] = useState('todos');
 
-  const handleToggleSave = (id: string) => {
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  useEffect(() => {
+    saveAppState(state);
+  }, [state]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', state.theme === 'dark' ? '#091D30' : '#F3F6FA');
+    }
+  }, [state.theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font-scale', state.fontScale);
+  }, [state.fontScale]);
+
+  const navigate = (nextRoute: AppRoute) => {
+    setRoute(nextRoute);
+    if (nextRoute !== 'ficha') {
+      setSelectedCard(null);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const handleToggleCheck = (diagnosticId: string, index: number) => {
-    setCheckProgress((prev) => {
-      const current = prev[diagnosticId] ?? [];
-      const updated = current.includes(index)
-        ? current.filter((i) => i !== index)
-        : [...current, index].sort((a, b) => a - b);
-      return { ...prev, [diagnosticId]: updated };
-    });
-  };
-
-  const handleClearChecks = (diagnosticId: string) => {
-    setCheckProgress((prev) => ({
+  const handleSelectCard = (card: KnowledgeCard) => {
+    setSelectedCard(card);
+    setRoute('ficha');
+    setState((prev) => ({
       ...prev,
-      [diagnosticId]: [],
+      recentIds: [card.id, ...prev.recentIds.filter((id) => id !== card.id)].slice(0, 8),
+    }));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleToggleFavorite = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      favorites: prev.favorites.includes(id)
+        ? prev.favorites.filter((item) => item !== id)
+        : [...prev.favorites, id],
     }));
   };
 
-  const handleChangeTab = (tab: AppTab) => {
-    setSelectedDiagnostic(null);
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  const handleToggleCheck = (cardId: string, itemId: string) => {
+    setState((prev) => {
+      const current = prev.checklists[cardId] ?? [];
+      const updated = current.includes(itemId)
+        ? current.filter((i) => i !== itemId)
+        : [...current, itemId];
+      return {
+        ...prev,
+        checklists: { ...prev.checklists, [cardId]: updated },
+      };
+    });
   };
 
-  const handleSelectDiagnostic = (item: DiagnosticItem) => {
-    setSelectedDiagnostic(item);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  const handleResetChecklist = (cardId: string) => {
+    setState((prev) => ({
+      ...prev,
+      checklists: { ...prev.checklists, [cardId]: [] },
+    }));
+  };
+
+  const handleChangeNote = (cardId: string, text: string) => {
+    setState((prev) => ({
+      ...prev,
+      notes: { ...prev.notes, [cardId]: text },
+    }));
+  };
+
+  const handleAddServiceRecord = (record: ServiceRecord) => {
+    setState((prev) => ({
+      ...prev,
+      serviceRecords: [record, ...prev.serviceRecords],
+    }));
+  };
+
+  const handleRemoveServiceRecord = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      serviceRecords: prev.serviceRecords.filter((r) => r.id !== id),
+    }));
+  };
+
+  const handleToggleTheme = () => {
+    setState((prev) => ({
+      ...prev,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
   };
 
   return (
-    <div className="min-h-screen bg-[#060A13] flex justify-center">
-      {/* Container mobile-first centralizado no desktop */}
-      <div className="relative flex min-h-screen w-full max-w-md flex-col bg-[#0B1220] shadow-2xl shadow-black/60 md:border-x md:border-slate-800/80">
-        {selectedDiagnostic ? (
-          <main className="flex-1">
-            <DiagnosticDetail
-              item={selectedDiagnostic}
-              checkedIndices={checkProgress[selectedDiagnostic.id] ?? []}
-              isSaved={savedIds.includes(selectedDiagnostic.id)}
-              onBack={() => setSelectedDiagnostic(null)}
-              onToggleCheck={(index) =>
-                handleToggleCheck(selectedDiagnostic.id, index)
-              }
-              onClearChecks={() => handleClearChecks(selectedDiagnostic.id)}
-              onToggleSave={() => handleToggleSave(selectedDiagnostic.id)}
-            />
-          </main>
-        ) : (
-          <>
-            <Header
-              title="Diagnóstico Split Pro"
-              subtitle={TAB_SUBTITLES[activeTab]}
-            />
-            <main className="flex-1">
-              {activeTab === 'diagnosticos' && (
-                <DiagnosticsTab
-                  savedIds={savedIds}
-                  checkProgress={checkProgress}
-                  onSelectDiagnostic={handleSelectDiagnostic}
-                  onToggleSave={handleToggleSave}
-                />
-              )}
-              {activeTab === 'codigos' && <ErrorCodesTab />}
-              {activeTab === 'calculadoras' && <CalculatorsTab />}
-              {activeTab === 'salvos' && (
-                <SavedTab
-                  savedIds={savedIds}
-                  checkProgress={checkProgress}
-                  onSelectDiagnostic={handleSelectDiagnostic}
-                  onToggleSave={handleToggleSave}
-                  onExploreDiagnostics={() => handleChangeTab('diagnosticos')}
-                />
-              )}
-            </main>
-          </>
-        )}
-
-        <BottomNav
-          activeTab={activeTab}
-          onChangeTab={handleChangeTab}
-          savedCount={savedIds.length}
+    <AppShell
+      activeRoute={route}
+      onNavigate={navigate}
+      favoritesCount={state.favorites.length}
+      theme={state.theme}
+      onToggleTheme={handleToggleTheme}
+    >
+      {route === 'inicio' && (
+        <HomePage
+          globalQuery={globalQuery}
+          onGlobalQueryChange={setGlobalQuery}
+          onSubmitSearch={() => {
+            setInitialDiagCategory('todos');
+            navigate('diagnosticos');
+          }}
+          onSelectCategory={(catId) => {
+            setGlobalQuery('');
+            setInitialDiagCategory(catId);
+            navigate('diagnosticos');
+          }}
+          onSelectCard={handleSelectCard}
+          onNavigate={navigate}
+          recentIds={state.recentIds}
+          favorites={state.favorites}
         />
-      </div>
-    </div>
+      )}
+
+      {route === 'diagnosticos' && (
+        <DiagnosticsPage
+          initialQuery={globalQuery}
+          initialCategory={initialDiagCategory}
+          favorites={state.favorites}
+          checklists={state.checklists}
+          onSelectCard={handleSelectCard}
+          onToggleFavorite={handleToggleFavorite}
+        />
+      )}
+
+      {route === 'ficha' && selectedCard && (
+        <CardDetailPage
+          card={selectedCard}
+          checkedIds={state.checklists[selectedCard.id] ?? []}
+          note={state.notes[selectedCard.id] ?? ''}
+          isFavorite={state.favorites.includes(selectedCard.id)}
+          onBack={() => navigate('diagnosticos')}
+          onToggleCheck={(itemId) => handleToggleCheck(selectedCard.id, itemId)}
+          onResetChecklist={() => handleResetChecklist(selectedCard.id)}
+          onChangeNote={(text) => handleChangeNote(selectedCard.id, text)}
+          onToggleFavorite={() => handleToggleFavorite(selectedCard.id)}
+        />
+      )}
+
+      {route === 'codigos' && <ErrorCodesPage />}
+      {route === 'biblioteca' && <LibraryPage />}
+      {route === 'ferramentas' && (
+        <ToolsPage
+          serviceRecords={state.serviceRecords}
+          onAddServiceRecord={handleAddServiceRecord}
+          onRemoveServiceRecord={handleRemoveServiceRecord}
+        />
+      )}
+      {route === 'salvos' && (
+        <SavedHistoryPage
+          favorites={state.favorites}
+          recentIds={state.recentIds}
+          checklists={state.checklists}
+          serviceRecords={state.serviceRecords}
+          onSelectCard={handleSelectCard}
+          onToggleFavorite={handleToggleFavorite}
+        />
+      )}
+      {route === 'configuracoes' && (
+        <SettingsPage
+          theme={state.theme}
+          fontScale={state.fontScale}
+          state={state}
+          onChangeTheme={(theme) => setState((prev) => ({ ...prev, theme }))}
+          onChangeFontScale={(fontScale) => setState((prev) => ({ ...prev, fontScale }))}
+          onResetAllData={() => setState({ ...DEFAULT_STATE, theme: state.theme })}
+        />
+      )}
+    </AppShell>
   );
 }
 

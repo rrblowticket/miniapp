@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diagnostico-split-pro-v1';
+const CACHE_NAME = 'diagnostico-split-pro-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

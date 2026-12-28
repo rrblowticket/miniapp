@@ -1,0 +1,75 @@
+import type { GlossaryTerm } from '../../types/knowledge';
+
+export const GLOSSARY_TERMS: GlossaryTerm[] = [
+  {
+    id: 'gloss-evap',
+    termo: 'Unidade Evaporadora',
+    sigla: 'UI / IDU',
+    definicao: 'Unidade interna responsável por retirar calor do ambiente e soprar o ar climatizado.',
+    categoria: 'Estrutura',
+  },
+  {
+    id: 'gloss-cond',
+    termo: 'Unidade Condensadora',
+    sigla: 'UE / ODU',
+    definicao: 'Unidade externa que rejeita o calor retirado do ambiente para o ar exterior.',
+    categoria: 'Estrutura',
+  },
+  {
+    id: 'gloss-inverter',
+    termo: 'Tecnologia Inverter',
+    definicao: 'Sistema que varia a frequência e rotação do compressor conforme a demanda térmica, reduzindo ciclos liga/desliga.',
+    categoria: 'Tecnologia',
+  },
+  {
+    id: 'gloss-ntc',
+    termo: 'Termistor NTC',
+    sigla: 'NTC',
+    definicao: 'Sensor de temperatura cuja resistência elétrica varia inversamente à temperatura. As curvas dependem de cada fabricante e modelo.',
+    categoria: 'Sensores',
+  },
+  {
+    id: 'gloss-ipm',
+    termo: 'Módulo de Potência Inteligente',
+    sigla: 'IPM',
+    definicao: 'Circuito integrado de potência em placas Inverter que aciona o compressor. Envolve tensões elevadas — exige habilitação e desenergização segura.',
+    categoria: 'Segurança',
+    referenciaId: 'ref-mte-nr10-2019',
+  },
+  {
+    id: 'gloss-condensado',
+    termo: 'Drenagem de Condensado',
+    definicao: 'Escoamento da água gerada pela condensação da umidade do ar na serpentina interna, conduzida por bandeja e mangueira.',
+    categoria: 'Hidráulica',
+  },
+  {
+    id: 'gloss-etiqueta',
+    termo: 'Placa de Identificação',
+    definicao: 'Etiqueta do fabricante com código exato do modelo, tensão, fluido refrigerante e informações elétricas nominais daquela unidade.',
+    categoria: 'Documentação',
+  },
+  {
+    id: 'gloss-nr10',
+    termo: 'NR-10',
+    sigla: 'NR-10',
+    definicao: 'Norma Regulamentadora de segurança em instalações e serviços em eletricidade (redação vigente e nova Portaria MTE 737/2026 com vigência em 01/06/2027).',
+    categoria: 'Segurança',
+    referenciaId: 'ref-mte-nr10-2019',
+  },
+  {
+    id: 'gloss-nr35',
+    termo: 'NR-35',
+    sigla: 'NR-35',
+    definicao: 'Norma Regulamentadora para trabalho em altura, aplicável a instalações e manutenções externas acima de 2 metros com risco de queda.',
+    categoria: 'Segurança',
+    referenciaId: 'ref-mte-nr35',
+  },
+  {
+    id: 'gloss-cti',
+    termo: 'Controle Técnico de Instalação',
+    sigla: 'CTI',
+    definicao: 'Formulário exigido por alguns fabricantes (ex.: Elgin) com registros da instalação para validação de garantia complementar.',
+    categoria: 'Documentação',
+    referenciaId: 'ref-elgin-eco2-wifi',
+  },
+];

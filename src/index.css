@@ -1,23 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --color-app-bg: #0B1220;
-  --color-card-bg: #131C31;
-  --color-card-elevated: #1A2540;
-  --color-app-border: #24324E;
+  --color-navy: #091D30;
+  --color-navy-card: #163249;
   --color-accent: #0EA5E9;
-  --color-accent-hover: #38BDF8;
-  --color-success: #10B981;
-  --color-warning: #F59E0B;
-  --color-danger: #EF4444;
+  --color-accent-light: #38BDF8;
+  --color-light-surface: #F3F6FA;
+  --color-ink: #0F172A;
+  --color-confirm: #22C55E;
+  --color-warn: #F59E0B;
+  --color-risk: #DC2626;
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
+  --bg-page: #091D30;
+  --bg-elevated: #0E263D;
+  --bg-card: #163249;
+  --bg-card-hover: #1B3D59;
+  --bg-input: #0B2135;
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --border-strong: rgba(56, 189, 248, 0.45);
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --shadow-card: 0 6px 20px rgba(2, 10, 20, 0.35);
   color-scheme: dark;
-  background-color: #0B1220;
-  color: #F1F5F9;
+}
+
+:root[data-theme="light"] {
+  --bg-page: #F3F6FA;
+  --bg-elevated: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #EBF2F8;
+  --bg-input: #FFFFFF;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(14, 165, 233, 0.55);
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.06);
+  color-scheme: light;
+}
+
+:root[data-font-scale="large"] {
+  font-size: 112.5%;
 }
 
 * {
@@ -26,12 +54,65 @@
 
 html,
 body {
-  background-color: #0B1220;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   overscroll-behavior-y: contain;
 }
 
-/* Barra de rolagem sutil para chips horizontais */
+.app-surface {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+}
+
+.app-elevated {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-subtle);
+}
+
+.app-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.app-card-interactive:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--border-strong);
+}
+
+.app-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.app-input::placeholder {
+  color: var(--text-muted);
+}
+
+.app-input:focus {
+  border-color: #0EA5E9;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.22);
+}
+
+.text-primary-theme {
+  color: var(--text-primary);
+}
+
+.text-secondary-theme {
+  color: var(--text-secondary);
+}
+
+.text-muted-theme {
+  color: var(--text-muted);
+}
+
+.border-theme {
+  border-color: var(--border-subtle);
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -46,26 +127,26 @@ input[type="search"]::-webkit-search-cancel-button {
   display: none;
 }
 
-/* Safe area para iPhones com notch / home indicator */
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 .pt-safe {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-top: max(0.65rem, env(safe-area-inset-top));
 }
 
-/* Transição leve ao abrir detalhe ou trocar aba */
-@keyframes fadeSlideUp {
+@media (prefers-reduced-motion: no-preference) {
+  .animate-view {
+    animation: viewFade 0.16s ease-out;
+  }
+}
+
+@keyframes viewFade {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.animate-fade-slide {
-  animation: fadeSlideUp 0.2s ease-out;
 }
