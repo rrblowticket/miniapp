@@ -111,7 +111,7 @@ export async function loadAppStateAsync(): Promise<AppPersistState> {
     }
   }
 
-  // 2. Migra dados existentes do localStorage (sem perda de dados em atualizações)
+  // 2. Migra dados existentes do localStorage (v2 e legado v1.0 sem perda de dados)
   try {
     const raw = window.localStorage.getItem(LEGACY_KEY);
     if (raw) {
@@ -119,8 +119,31 @@ export async function loadAppStateAsync(): Promise<AppPersistState> {
       await saveAppStateAsync(parsed);
       return parsed;
     }
+
+    const legacySavedRaw = window.localStorage.getItem('dsp:saved-diagnostics');
+    const legacyChecklistRaw = window.localStorage.getItem('dsp:checklist-progress');
+    if (legacySavedRaw || legacyChecklistRaw) {
+      const migratedFavorites = legacySavedRaw ? (JSON.parse(legacySavedRaw) as unknown) : [];
+      const migratedChecklists: Record<string, string[]> = {};
+      if (legacyChecklistRaw) {
+        const parsedChecks = JSON.parse(legacyChecklistRaw) as Record<string, number[]>;
+        if (parsedChecks && typeof parsedChecks === 'object') {
+          for (const [k, indices] of Object.entries(parsedChecks)) {
+            if (Array.isArray(indices)) {
+              migratedChecklists[k] = indices.map((idx) => `legacy-${idx}`);
+            }
+          }
+        }
+      }
+      const migrated = normalizeState({
+        favorites: Array.isArray(migratedFavorites) ? (migratedFavorites as string[]) : [],
+        checklists: migratedChecklists,
+      });
+      await saveAppStateAsync(migrated);
+      return migrated;
+    }
   } catch {
-    // Ignora falha de parse
+    // Ignora falha de parse sem apagar chaves originais
   }
 
   return DEFAULT_STATE;

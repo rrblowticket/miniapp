@@ -4,6 +4,7 @@ import { APP_CONFIG } from '../config/app.config';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import type { EquipmentTechnology, KnowledgeCard } from '../types/knowledge';
 import { RestrictedBadge, ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
+import { matchesSearchTerms } from '../utils/calculations';
 
 interface DiagnosticsPageProps {
   initialQuery: string;
@@ -43,10 +44,8 @@ export function DiagnosticsPage({
         card.linhasModelos,
         ...card.palavrasChave,
         ...card.causasFundamentadas,
-      ]
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(q);
+      ].join(' ');
+      return matchesSearchTerms(hay, q);
     });
   }, [query, categoryId, technology, onlySafe]);
 

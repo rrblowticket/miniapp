@@ -24,6 +24,16 @@ export function ReviewStatusBadge({ status }: { status: ReviewStatus }) {
       label: 'Pendente de revisão',
       icon: FileClock,
     },
+    'EM REVISÃO': {
+      style: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+      label: 'Em revisão',
+      icon: FileClock,
+    },
+    'CORREÇÃO SOLICITADA': {
+      style: 'bg-orange-500/15 text-orange-300 border-orange-500/40',
+      label: 'Correção solicitada',
+      icon: ShieldAlert,
+    },
     REVISADO: { style: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35', label: 'Revisado', icon: ShieldCheck },
     'APROVADO PARA PUBLICAÇÃO': {
       style: 'bg-[#22C55E]/15 text-emerald-400 border-[#22C55E]/40',

@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { FEATURE_FLAGS, isCommercialActionAllowed } from '../config/featureFlags';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import { ERROR_CODES } from '../data/error-codes';
 import { GLOSSARY_TERMS } from '../data/glossary';
 import { OFFICIAL_REFERENCES } from '../data/references';
+import { captureUtmParams, getCheckoutUrlPlaceholder } from '../services/commercial';
 import { validateBackupPayload } from '../services/storage';
+import {
+  canAccessAdminPanel,
+  canApproveForPublication,
+  getSafeSessionSummary,
+} from '../services/supabase';
 import {
   calculateBudgetTotal,
   calculatePreliminaryBtu,
   filterPublicCards,
   getGlobalSearchMatches,
+  matchesSearchTerms,
+  normalizeSearchText,
 } from '../utils/calculations';
 
 describe('Split Pro 2.0 — Cálculos e Regras de Negócio', () => {
@@ -56,7 +65,46 @@ describe('Split Pro 2.0 — Cálculos e Regras de Negócio', () => {
   });
 });
 
-describe('Split Pro 2.0 — Segurança e Integridade da Base', () => {
+describe('Split Pro 2.0 — Busca com Acentos e Sinônimos', () => {
+  it('normaliza acentos corretamente', () => {
+    expect(normalizeSearchText('Refrigeração Insuficiente')).toBe('refrigeracao insuficiente');
+  });
+
+  it('encontra fichas usando sinônimos populares (pingando -> vazando/dreno)', () => {
+    expect(matchesSearchTerms('Evaporadora com vazamento de água no dreno', 'pingando')).toBe(true);
+    expect(matchesSearchTerms('Ruído anormal na unidade interna', 'barulho')).toBe(true);
+  });
+
+  it('busca global encontra fichas, códigos e glossário', () => {
+    const matches = getGlobalSearchMatches('CH05', KNOWLEDGE_CARDS, ERROR_CODES, GLOSSARY_TERMS);
+    expect(matches.errorCodes.some((e) => e.codigo === 'CH05')).toBe(true);
+    expect(matches.cards.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Split Pro 2.0 — Segurança, RBAC, Flags e Integridade', () => {
+  it('mantém comercialização e checkout desativados por padrão', () => {
+    expect(FEATURE_FLAGS.COMMERCIAL_ENABLED).toBe(false);
+    expect(FEATURE_FLAGS.CHECKOUT_ENABLED).toBe(false);
+    expect(FEATURE_FLAGS.TECHNICAL_APPROVAL_REQUIRED).toBe(true);
+    expect(isCommercialActionAllowed()).toBe(false);
+    expect(getCheckoutUrlPlaceholder('completo').allowed).toBe(false);
+  });
+
+  it('captura parâmetros UTM sem disparar eventos externos', () => {
+    const utm = captureUtmParams('?utm_source=meta&utm_campaign=teste');
+    expect(utm).toEqual({ utm_source: 'meta', utm_campaign: 'teste' });
+  });
+
+  it('bloqueia acesso administrativo e aprovação sem autenticação real de servidor', () => {
+    const session = getSafeSessionSummary();
+    expect(session.authenticated).toBe(false);
+    expect(canAccessAdminPanel('admin', false)).toBe(false);
+    expect(canApproveForPublication('specialist_reviewer', false)).toBe(false);
+    expect(canApproveForPublication('customer', true)).toBe(false);
+    expect(canApproveForPublication('specialist_reviewer', true)).toBe(true);
+  });
+
   it('não possui nenhuma aprovação técnica fictícia', () => {
     expect(KNOWLEDGE_CARDS.every((c) => c.statusRevisao !== 'APROVADO PARA PUBLICAÇÃO')).toBe(true);
     expect(ERROR_CODES.every((e) => e.statusRevisao !== 'APROVADO PARA PUBLICAÇÃO')).toBe(true);
@@ -82,12 +130,6 @@ describe('Split Pro 2.0 — Segurança e Integridade da Base', () => {
     const publicCards = filterPublicCards(KNOWLEDGE_CARDS);
     expect(publicCards.every((c) => !c.bloqueadoOperacional)).toBe(true);
     expect(publicCards.length).toBeLessThan(KNOWLEDGE_CARDS.length);
-  });
-
-  it('busca global encontra fichas, códigos e glossário', () => {
-    const matches = getGlobalSearchMatches('CH05', KNOWLEDGE_CARDS, ERROR_CODES, GLOSSARY_TERMS);
-    expect(matches.errorCodes.some((e) => e.codigo === 'CH05')).toBe(true);
-    expect(matches.cards.length).toBeGreaterThan(0);
   });
 
   it('valida restauração de backup JSON válido e rejeita payload inválido', () => {

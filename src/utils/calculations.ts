@@ -78,32 +78,70 @@ export function filterPublicCards(cards: KnowledgeCard[]): KnowledgeCard[] {
   return cards.filter((card) => !card.bloqueadoOperacional);
 }
 
+export function normalizeSearchText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+const SEARCH_SYNONYMS: Record<string, string[]> = {
+  pingando: ['vazando', 'agua', 'dreno', 'gotejando'],
+  vazando: ['pingando', 'agua', 'dreno', 'fuga'],
+  barulho: ['ruido', 'vibracao', 'estalo', 'zumbido'],
+  ruido: ['barulho', 'vibracao', 'estalo'],
+  gelo: ['congelando', 'congelamento', 'serpentina'],
+  congelando: ['gelo', 'congelamento'],
+  'nao gela': ['nao refrigera', 'vento morno', 'insuficiente'],
+  desarmando: ['disjuntor', 'desligando', 'desligamento', 'queda'],
+  placa: ['ipm', 'inverter', 'comunicacao'],
+};
+
+export function expandSearchTerms(query: string): string[] {
+  const normalized = normalizeSearchText(query);
+  if (!normalized) return [];
+  const terms = new Set<string>([normalized]);
+  for (const [key, extras] of Object.entries(SEARCH_SYNONYMS)) {
+    if (normalized.includes(key)) {
+      extras.forEach((e) => terms.add(e));
+    }
+  }
+  return [...terms];
+}
+
+export function matchesSearchTerms(haystack: string, query: string): boolean {
+  const terms = expandSearchTerms(query);
+  if (terms.length === 0) return true;
+  const normHay = normalizeSearchText(haystack);
+  return terms.some((term) => normHay.includes(term));
+}
+
 export function getGlobalSearchMatches(
   query: string,
   cards: KnowledgeCard[],
   errorCodes: Array<{ id: string; marca: string; codigo: string; descricaoCurta: string; linhaModeloAplicavel: string }>,
   glossary: Array<{ id: string; termo: string; sigla?: string; definicao: string }>
 ) {
-  const q = query.trim().toLowerCase();
-  if (!q) {
+  if (!normalizeSearchText(query)) {
     return { cards: [], errorCodes: [], glossary: [] };
   }
 
   return {
     cards: cards.filter((c) =>
-      [c.titulo, c.descricao, c.sintomaObservado, c.linhasModelos, ...c.palavrasChave]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
+      matchesSearchTerms(
+        [c.titulo, c.descricao, c.sintomaObservado, c.linhasModelos, ...c.palavrasChave].join(' '),
+        query
+      )
     ),
     errorCodes: errorCodes.filter((e) =>
-      [e.codigo, e.marca, e.descricaoCurta, e.linhaModeloAplicavel]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
+      matchesSearchTerms(
+        [e.codigo, e.marca, e.descricaoCurta, e.linhaModeloAplicavel].join(' '),
+        query
+      )
     ),
     glossary: glossary.filter((g) =>
-      [g.termo, g.sigla ?? '', g.definicao].join(' ').toLowerCase().includes(q)
+      matchesSearchTerms([g.termo, g.sigla ?? '', g.definicao].join(' '), query)
     ),
   };
 }

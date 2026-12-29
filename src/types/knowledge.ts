@@ -2,6 +2,8 @@ export type ReviewStatus =
   | 'RASCUNHO'
   | 'DOCUMENTADO'
   | 'PENDENTE DE REVISÃO TÉCNICA'
+  | 'EM REVISÃO'
+  | 'CORREÇÃO SOLICITADA'
   | 'REVISADO'
   | 'APROVADO PARA PUBLICAÇÃO'
   | 'ARQUIVADO';

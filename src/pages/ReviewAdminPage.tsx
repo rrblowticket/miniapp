@@ -4,14 +4,17 @@ import {
   FileText,
   Lock,
   Plus,
+  Printer,
   ShieldAlert,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
+import { APP_CONFIG } from '../config/app.config';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import { ERROR_CODES } from '../data/error-codes';
 import { MANUFACTURERS } from '../data/manufacturers';
 import { OFFICIAL_REFERENCES } from '../data/references';
+import { canApproveForPublication, getSafeSessionSummary } from '../services/supabase';
 import {
   exportJsonFile,
   exportTextFile,
@@ -40,6 +43,8 @@ const ALLOWED_LOCAL_STATUSES: Array<Exclude<ReviewStatus, 'APROVADO PARA PUBLICA
   'RASCUNHO',
   'DOCUMENTADO',
   'PENDENTE DE REVISÃO TÉCNICA',
+  'EM REVISÃO',
+  'CORREÇÃO SOLICITADA',
   'REVISADO',
   'ARQUIVADO',
 ];
@@ -54,8 +59,15 @@ export function ReviewAdminPage({
   onAddCustomReference,
   onSaveReviewDecision,
 }: ReviewAdminPageProps) {
+  const session = getSafeSessionSummary();
+  const approvalAllowed = canApproveForPublication(session.role, session.authenticated);
+
   const [unlocked, setUnlocked] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<'pendentes' | 'restritos' | 'todos'>('pendentes');
+  const [filterStatus, setFilterStatus] = useState<string>('pendentes');
+  const [filterRisk, setFilterRisk] = useState<'todos' | RiskLevel>('todos');
+  const [filterCategory, setFilterCategory] = useState<string>('todas');
+  const [filterBrand, setFilterBrand] = useState<string>('todas');
+
   const [draftTitle, setDraftTitle] = useState('');
   const [draftRisk, setDraftRisk] = useState<RiskLevel>('Baixo');
   const [draftRefUrl, setDraftRefUrl] = useState('');
@@ -71,18 +83,51 @@ export function ReviewAdminPage({
     [customReferences]
   );
 
+  const stats = useMemo(() => {
+    let documented = 0;
+    let pending = 0;
+    let approved = 0;
+    let blocked = 0;
+    for (const c of allCards) {
+      const st = reviewDecisions[c.id]?.status ?? c.statusRevisao;
+      if (st === 'DOCUMENTADO') documented += 1;
+      if (
+        st === 'PENDENTE DE REVISÃO TÉCNICA' ||
+        st === 'RASCUNHO' ||
+        st === 'EM REVISÃO' ||
+        st === 'CORREÇÃO SOLICITADA'
+      ) {
+        pending += 1;
+      }
+      if ((st as ReviewStatus) === 'APROVADO PARA PUBLICAÇÃO') approved += 1;
+      if (c.bloqueadoOperacional) blocked += 1;
+    }
+    return { total: allCards.length, documented, pending, approved, blocked };
+  }, [allCards, reviewDecisions]);
+
   const filteredCards = useMemo(() => {
     return allCards.filter((card) => {
       const effectiveStatus = reviewDecisions[card.id]?.status ?? card.statusRevisao;
       if (filterStatus === 'pendentes') {
-        return effectiveStatus === 'PENDENTE DE REVISÃO TÉCNICA' || effectiveStatus === 'RASCUNHO';
+        if (
+          effectiveStatus !== 'PENDENTE DE REVISÃO TÉCNICA' &&
+          effectiveStatus !== 'RASCUNHO' &&
+          effectiveStatus !== 'EM REVISÃO' &&
+          effectiveStatus !== 'CORREÇÃO SOLICITADA'
+        ) {
+          return false;
+        }
+      } else if (filterStatus === 'restritos') {
+        if (!card.bloqueadoOperacional) return false;
+      } else if (filterStatus !== 'todos' && effectiveStatus !== filterStatus) {
+        return false;
       }
-      if (filterStatus === 'restritos') {
-        return card.bloqueadoOperacional;
-      }
+      if (filterRisk !== 'todos' && card.risco !== filterRisk) return false;
+      if (filterCategory !== 'todas' && card.categoriaId !== filterCategory) return false;
+      if (filterBrand !== 'todas' && card.fabricanteId !== filterBrand) return false;
       return true;
     });
-  }, [allCards, filterStatus, reviewDecisions]);
+  }, [allCards, filterStatus, filterRisk, filterCategory, filterBrand, reviewDecisions]);
 
   const pendingCodes = useMemo(
     () =>
@@ -97,22 +142,16 @@ export function ReviewAdminPage({
       '# Relatório para Revisão Especializada — Diagnóstico Split Pro 2.0',
       '',
       `Gerado em: ${new Date().toLocaleString('pt-BR')}`,
-      `Total de fichas na base: ${allCards.length} (Rascunhos locais: ${customCards.length})`,
+      `Total de fichas: ${stats.total} | Documentadas: ${stats.documented} | Pendentes: ${stats.pending} | Aprovadas: ${stats.approved} | Bloqueadas: ${stats.blocked}`,
       `Códigos pendentes de confirmação: ${pendingCodes.length}`,
       '',
-      '## Fichas Pendentes / Restritas',
+      '## Fichas Filtradas / Pendentes',
       '',
-      ...allCards
-        .filter(
-          (c) =>
-            c.bloqueadoOperacional ||
-            (reviewDecisions[c.id]?.status ?? c.statusRevisao) === 'PENDENTE DE REVISÃO TÉCNICA'
-        )
-        .map((c) => {
-          const st = reviewDecisions[c.id]?.status ?? c.statusRevisao;
-          const note = reviewDecisions[c.id]?.notaRevisao || 'Sem observação registrada.';
-          return `- **${c.id}** — ${c.titulo} | Risco: ${c.risco} | Status: ${st} | Nota: ${note}`;
-        }),
+      ...filteredCards.map((c) => {
+        const st = reviewDecisions[c.id]?.status ?? c.statusRevisao;
+        const note = reviewDecisions[c.id]?.notaRevisao || 'Sem observação registrada.';
+        return `- **${c.id}** — ${c.titulo} | Risco: ${c.risco} | Status: ${st} | Nota: ${note}`;
+      }),
       '',
       '## Códigos de Falha Pendentes',
       '',
@@ -121,7 +160,7 @@ export function ReviewAdminPage({
           `- **${c.marca} ${c.codigo}** (${c.id}) — ${c.descricaoCurta} | Aplicabilidade: ${c.linhaModeloAplicavel}`
       ),
       '',
-      '> Nenhuma aprovação técnica definitiva é registrada sem assinatura de profissional habilitado.',
+      '> Nenhuma aprovação técnica definitiva é registrada sem especialista autenticado no backend Supabase.',
     ];
     exportTextFile('relatorio-revisao-especialista.md', lines.join('\n'));
   };
@@ -129,8 +168,10 @@ export function ReviewAdminPage({
   const handleExportSpecialistJson = () => {
     exportJsonFile('pacote-revisao-especialista.json', {
       geradoEm: new Date().toISOString(),
-      aviso: 'Sem backend/autenticação definitiva — nenhuma aprovação fictícia incluída.',
-      fichasPendentes: filteredCards,
+      supabaseConfigurado: session.configured,
+      aprovacaoServidorPermitida: approvalAllowed,
+      resumo: stats,
+      fichasFiltradas: filteredCards,
       codigosPendentes: pendingCodes,
       decisoesLocais: reviewDecisions,
       rascunhosFabricantes: customManufacturers,
@@ -217,10 +258,10 @@ export function ReviewAdminPage({
             <Lock className="h-6 w-6" />
           </div>
           <h1 className="text-lg font-extrabold text-primary-theme">
-            Painel Local de Gestão e Revisão
+            Painel de Gestão e Revisão Técnica
           </h1>
           <p className="mx-auto max-w-md text-xs leading-relaxed text-secondary-theme">
-            Ambiente de preparação em modo <strong>local (IndexedDB)</strong> para organizar pendências, criar rascunhos e exportar relatórios para o especialista. Não há backend nem aprovação técnica automática nesta fase.
+            Supabase não configurado neste ambiente (<strong>fail-closed</strong>). Este painel opera exclusivamente como <strong>área local de preparação em IndexedDB</strong> para organizar rascunhos e exportar pacotes para o especialista — sem autenticação de servidor e sem permissão para aprovar publicações.
           </p>
           <button
             id="review-panel-enter"
@@ -228,7 +269,7 @@ export function ReviewAdminPage({
             onClick={() => setUnlocked(true)}
             className="inline-flex h-11 items-center justify-center rounded-xl bg-[#0EA5E9] px-6 text-sm font-bold text-[#091D30] hover:bg-[#38BDF8]"
           >
-            Entrar no painel de preparação
+            Abrir preparação local
           </button>
         </div>
       </div>
@@ -241,128 +282,194 @@ export function ReviewAdminPage({
         <div>
           <h1 className="text-xl font-extrabold text-primary-theme">Painel de Gestão e Revisão</h1>
           <p className="text-xs text-muted-theme mt-0.5">
-            Base oficial ({KNOWLEDGE_CARDS.length} fichas / {ERROR_CODES.length} códigos) + rascunhos locais ({customCards.length}).
+            Supabase: {session.configured ? 'Configurado (sem sessão)' : 'Não configurado — modo local'} · Aprovação remota: {approvalAllowed ? 'Ativa' : 'Bloqueada'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 print:hidden">
           <button
             type="button"
             onClick={handleExportSpecialistMarkdown}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0EA5E9] px-3 text-xs font-bold text-[#091D30]"
           >
-            <FileText className="h-3.5 w-3.5" /> Exportar .MD
+            <FileText className="h-3.5 w-3.5" /> .MD
           </button>
           <button
             type="button"
             onClick={handleExportSpecialistJson}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-theme app-elevated px-3 text-xs font-semibold text-primary-theme"
           >
-            <Download className="h-3.5 w-3.5" /> Exportar .JSON
+            <Download className="h-3.5 w-3.5" /> .JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-theme app-elevated px-3 text-xs font-semibold text-primary-theme"
+          >
+            <Printer className="h-3.5 w-3.5" /> Imprimir
           </button>
         </div>
       </div>
 
-      {/* Aviso de governança */}
+      {/* KPIs do painel */}
+      <section className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {[
+          { label: 'Cadastradas', val: stats.total, color: 'text-[#38BDF8]' },
+          { label: 'Documentadas', val: stats.documented, color: 'text-[#0EA5E9]' },
+          { label: 'Pendentes', val: stats.pending, color: 'text-[#F59E0B]' },
+          { label: 'Aprovadas', val: stats.approved, color: 'text-[#22C55E]' },
+          { label: 'Bloqueadas', val: stats.blocked, color: 'text-red-400' },
+        ].map((kpi) => (
+          <div key={kpi.label} className="app-card rounded-xl p-3 text-center">
+            <p className={`font-mono text-xl font-extrabold ${kpi.color}`}>{kpi.val}</p>
+            <p className="text-[11px] font-medium text-muted-theme">{kpi.label}</p>
+          </div>
+        ))}
+      </section>
+
       <div className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 flex items-start gap-2.5 text-xs">
         <AlertTriangle className="h-4 w-4 shrink-0 text-[#F59E0B] mt-0.5" />
         <p className="text-primary-theme/90">
-          O status <strong>APROVADO PARA PUBLICAÇÃO</strong> está desabilitado neste fluxo local para impedir aprovações técnicas fictícias sem backend autenticado e assinatura do especialista.
+          O status <strong>APROVADO PARA PUBLICAÇÃO</strong> exige perfil <code>specialist_reviewer</code> ou <code>admin</code> autenticado via Supabase Auth e está bloqueado no modo local.
         </p>
       </div>
 
-      {/* Filtros */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: 'pendentes', label: 'Pendentes / Rascunhos' },
-          { id: 'restritos', label: 'Bloqueados (Alto risco)' },
-          { id: 'todos', label: `Todos (${allCards.length})` },
-        ].map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilterStatus(f.id as typeof filterStatus)}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
-              filterStatus === f.id
-                ? 'border-[#0EA5E9] bg-[#0EA5E9] text-[#091D30]'
-                : 'border-theme app-elevated text-secondary-theme'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      {/* Filtros combináveis */}
+      <section className="grid gap-2 sm:grid-cols-4 print:hidden">
+        <select
+          aria-label="Filtrar por status"
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="app-input h-9 rounded-lg px-2.5 text-xs"
+        >
+          <option value="pendentes">Status: Pendentes / Em revisão</option>
+          <option value="restritos">Status: Bloqueadas (Alto risco)</option>
+          <option value="todos">Status: Todos</option>
+          {ALLOWED_LOCAL_STATUSES.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filtrar por risco"
+          value={filterRisk}
+          onChange={(e) => setFilterRisk(e.target.value as 'todos' | RiskLevel)}
+          className="app-input h-9 rounded-lg px-2.5 text-xs"
+        >
+          <option value="todos">Risco: Todos</option>
+          <option value="Baixo">Risco: Baixo</option>
+          <option value="Médio">Risco: Médio</option>
+          <option value="Alto">Risco: Alto</option>
+        </select>
+
+        <select
+          aria-label="Filtrar por categoria"
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+          className="app-input h-9 rounded-lg px-2.5 text-xs"
+        >
+          <option value="todas">Categoria: Todas</option>
+          {APP_CONFIG.categorias.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filtrar por fabricante"
+          value={filterBrand}
+          onChange={(e) => setFilterBrand(e.target.value)}
+          className="app-input h-9 rounded-lg px-2.5 text-xs"
+        >
+          <option value="todas">Fabricante: Todos</option>
+          <option value="multimarcas">Multimarcas</option>
+          {allManufacturers.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+            </option>
+          ))}
+        </select>
+      </section>
 
       {/* Lista de revisão */}
       <section className="space-y-2.5">
-        {filteredCards.map((card) => {
-          const decision = reviewDecisions[card.id];
-          const currentStatus = decision?.status ?? card.statusRevisao;
-          const safeStatus: ReviewDecision['status'] =
-            (currentStatus as ReviewStatus) === 'APROVADO PARA PUBLICAÇÃO'
-              ? 'REVISADO'
-              : (currentStatus as ReviewDecision['status']);
-          return (
-            <div key={card.id} className="app-card rounded-2xl p-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <RiskBadge level={card.risco} />
-                  <ReviewStatusBadge status={currentStatus} />
-                  {card.bloqueadoOperacional && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#DC2626]/15 px-2 py-0.5 text-[10px] font-bold text-red-300">
-                      <ShieldAlert className="h-3 w-3" /> Fora do fluxo invasivo
-                    </span>
-                  )}
+        {filteredCards.length === 0 ? (
+          <div className="app-card rounded-xl p-6 text-center text-xs text-muted-theme">
+            Nenhuma ficha corresponde aos filtros selecionados.
+          </div>
+        ) : (
+          filteredCards.map((card) => {
+            const decision = reviewDecisions[card.id];
+            const currentStatus = decision?.status ?? card.statusRevisao;
+            const safeStatus: ReviewDecision['status'] =
+              (currentStatus as ReviewStatus) === 'APROVADO PARA PUBLICAÇÃO'
+                ? 'REVISADO'
+                : (currentStatus as ReviewDecision['status']);
+            return (
+              <div key={card.id} className="app-card rounded-2xl p-4 space-y-2.5 break-inside-avoid">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <RiskBadge level={card.risco} />
+                    <ReviewStatusBadge status={currentStatus} />
+                    {card.bloqueadoOperacional && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#DC2626]/15 px-2 py-0.5 text-[10px] font-bold text-red-300">
+                        <ShieldAlert className="h-3 w-3" /> Bloqueada
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] text-muted-theme">{card.id}</span>
                 </div>
-                <span className="font-mono text-[10px] text-muted-theme">{card.id}</span>
+
+                <h2 className="text-sm font-bold text-primary-theme">{card.titulo}</h2>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <select
+                    aria-label={`Status de revisão de ${card.titulo}`}
+                    value={safeStatus}
+                    onChange={(e) =>
+                      onSaveReviewDecision({
+                        recordId: card.id,
+                        recordType: 'ficha',
+                        status: e.target.value as ReviewDecision['status'],
+                        notaRevisao: decision?.notaRevisao ?? '',
+                        atualizadoEm: new Date().toISOString().slice(0, 10),
+                      })
+                    }
+                    className="app-input h-9 rounded-lg px-2.5 text-xs"
+                  >
+                    {ALLOWED_LOCAL_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="text"
+                    value={decision?.notaRevisao ?? ''}
+                    onChange={(e) =>
+                      onSaveReviewDecision({
+                        recordId: card.id,
+                        recordType: 'ficha',
+                        status: safeStatus,
+                        notaRevisao: e.target.value,
+                        atualizadoEm: new Date().toISOString().slice(0, 10),
+                      })
+                    }
+                    placeholder="Observações do especialista / pendências..."
+                    className="app-input h-9 rounded-lg px-2.5 text-xs"
+                  />
+                </div>
               </div>
-
-              <h2 className="text-sm font-bold text-primary-theme">{card.titulo}</h2>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <select
-                  aria-label={`Status de revisão de ${card.titulo}`}
-                  value={safeStatus}
-                  onChange={(e) =>
-                    onSaveReviewDecision({
-                      recordId: card.id,
-                      recordType: 'ficha',
-                      status: e.target.value as ReviewDecision['status'],
-                      notaRevisao: decision?.notaRevisao ?? '',
-                      atualizadoEm: new Date().toISOString().slice(0, 10),
-                    })
-                  }
-                  className="app-input h-9 rounded-lg px-2.5 text-xs"
-                >
-                  {ALLOWED_LOCAL_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-
-                <input
-                  type="text"
-                  value={decision?.notaRevisao ?? ''}
-                  onChange={(e) =>
-                    onSaveReviewDecision({
-                      recordId: card.id,
-                      recordType: 'ficha',
-                      status: safeStatus,
-                      notaRevisao: e.target.value,
-                      atualizadoEm: new Date().toISOString().slice(0, 10),
-                    })
-                  }
-                  placeholder="Nota/pendência para o especialista..."
-                  className="app-input h-9 rounded-lg px-2.5 text-xs"
-                />
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </section>
 
-      {/* Cadastro local de rascunhos */}
-      <section className="grid gap-4 md:grid-cols-2">
+      {/* Cadastro local */}
+      <section className="grid gap-4 md:grid-cols-2 print:hidden">
         <form onSubmit={handleCreateDraft} className="app-card rounded-2xl p-4 space-y-3">
           <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-primary-theme">
             <Plus className="h-4 w-4 text-[#0EA5E9]" /> Novo rascunho de ficha
