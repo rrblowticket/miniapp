@@ -6,7 +6,6 @@ import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { ErrorCodesPage } from './pages/ErrorCodesPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
-import { ReviewAdminPage } from './pages/ReviewAdminPage';
 import { SavedHistoryPage } from './pages/SavedHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ToolsPage } from './pages/ToolsPage';
@@ -16,15 +15,8 @@ import {
   loadAppStateSync,
   saveAppStateAsync,
   type AppPersistState,
-  type ReviewDecision,
 } from './services/storage';
-import type {
-  AppRoute,
-  KnowledgeCard,
-  ManufacturerInfo,
-  OfficialReference,
-  ServiceRecord,
-} from './types/knowledge';
+import type { AppRoute, KnowledgeCard, ServiceRecord } from './types/knowledge';
 
 export function App() {
   const [state, setState] = useState<AppPersistState>(loadAppStateSync);
@@ -34,7 +26,6 @@ export function App() {
   const [globalQuery, setGlobalQuery] = useState('');
   const [initialDiagCategory, setInitialDiagCategory] = useState('todos');
 
-  // Hidrata do IndexedDB (preservando dados de versões anteriores via migração automática)
   useEffect(() => {
     let active = true;
     void loadAppStateAsync().then((loaded) => {
@@ -146,38 +137,10 @@ export function App() {
     }));
   };
 
-  const handleSaveReviewDecision = (decision: ReviewDecision) => {
-    setState((prev) => ({
-      ...prev,
-      reviewDecisions: {
-        ...prev.reviewDecisions,
-        [decision.recordId]: decision,
-      },
-    }));
-  };
-
-  const handleAddCustomCard = (card: KnowledgeCard) => {
-    setState((prev) => ({ ...prev, customCards: [card, ...prev.customCards] }));
-  };
-
-  const handleAddCustomManufacturer = (m: ManufacturerInfo) => {
-    setState((prev) => ({
-      ...prev,
-      customManufacturers: [...prev.customManufacturers, m],
-    }));
-  };
-
-  const handleAddCustomReference = (ref: OfficialReference) => {
-    setState((prev) => ({
-      ...prev,
-      customReferences: [...prev.customReferences, ref],
-    }));
-  };
-
   return (
     <>
       <AppShell
-        activeRoute={route === 'revisao' ? 'configuracoes' : route}
+        activeRoute={route}
         onNavigate={navigate}
         favoritesCount={state.favorites.length}
         theme={state.theme}
@@ -257,19 +220,6 @@ export function App() {
             onChangeFontScale={(fontScale) => setState((prev) => ({ ...prev, fontScale }))}
             onRestoreBackup={(restored) => setState(restored)}
             onResetAllData={() => setState({ ...DEFAULT_STATE, theme: state.theme })}
-            onNavigate={navigate}
-          />
-        )}
-        {route === 'revisao' && (
-          <ReviewAdminPage
-            customCards={state.customCards}
-            customManufacturers={state.customManufacturers}
-            customReferences={state.customReferences}
-            reviewDecisions={state.reviewDecisions}
-            onAddCustomCard={handleAddCustomCard}
-            onAddCustomManufacturer={handleAddCustomManufacturer}
-            onAddCustomReference={handleAddCustomReference}
-            onSaveReviewDecision={handleSaveReviewDecision}
           />
         )}
       </AppShell>

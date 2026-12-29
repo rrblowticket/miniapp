@@ -5,11 +5,10 @@ import {
   Check,
   Download,
   ExternalLink,
-  Lock,
   RotateCcw,
 } from 'lucide-react';
 import { TechnicalIllustration } from '../components/illustrations/TechnicalIllustration';
-import { RestrictedBadge, ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
+import { RiskBadge } from '../components/StatusBadges';
 import { APP_CONFIG } from '../config/app.config';
 import { getReferenceById } from '../data/references';
 import { exportJsonFile } from '../services/storage';
@@ -42,15 +41,13 @@ export function CardDetailPage({
   const done = checkedIds.length;
   const progress = total > 0 ? Math.round((done / total) * 100) : 0;
   const category = APP_CONFIG.categorias.find((c) => c.id === card.categoriaId);
+  const cleanTitle = card.titulo.replace(/\s*\(área restrita\)/i, '');
 
   const handleExport = () => {
-    exportJsonFile(`ficha-${card.id}.json`, {
+    exportJsonFile(`guia-${card.id}.json`, {
       app: APP_CONFIG.nome,
-      versaoBase: APP_CONFIG.versaoBase,
       exportadoEm: new Date().toISOString(),
-      fichaId: card.id,
-      titulo: card.titulo,
-      statusRevisao: card.statusRevisao,
+      titulo: cleanTitle,
       checklistConcluido: checkedIds,
       anotacoesCampo: note,
     });
@@ -90,7 +87,7 @@ export function CardDetailPage({
             }`}
           >
             <Bookmark className="h-4 w-4" fill={isFavorite ? 'currentColor' : 'none'} />
-            {isFavorite ? 'Salva' : 'Salvar'}
+            {isFavorite ? 'Salvo' : 'Salvar'}
           </button>
         </div>
       </div>
@@ -104,48 +101,26 @@ export function CardDetailPage({
             </span>
           )}
           <RiskBadge level={card.risco} />
-          <ReviewStatusBadge status={card.statusRevisao} />
-          {card.bloqueadoOperacional && <RestrictedBadge />}
+          <span className="rounded-lg border border-theme px-2 py-0.5 text-[11px] font-medium text-muted-theme">
+            {card.tecnologia}
+          </span>
         </div>
 
         <h1 className="text-lg sm:text-xl font-extrabold leading-snug text-primary-theme">
-          {card.titulo}
+          {cleanTitle}
         </h1>
         <p className="text-sm leading-relaxed text-secondary-theme">{card.descricao}</p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-theme pt-3 text-xs">
-          <div>
-            <span className="text-muted-theme block">Aplicabilidade</span>
-            <span className="font-semibold text-primary-theme">{card.linhasModelos}</span>
-          </div>
-          <div>
-            <span className="text-muted-theme block">Tecnologia / Consulta</span>
-            <span className="font-semibold text-primary-theme">
-              {card.tecnologia} · {card.dataConsulta}
-            </span>
-          </div>
+        <div className="border-t border-theme pt-3 text-xs">
+          <span className="text-muted-theme">Aplicabilidade: </span>
+          <span className="font-semibold text-primary-theme">{card.linhasModelos}</span>
         </div>
       </section>
 
-      {/* Bloqueio operacional de alto risco */}
-      {card.bloqueadoOperacional && (
-        <section className="rounded-2xl border border-[#DC2626]/45 bg-[#DC2626]/10 p-4 flex items-start gap-3">
-          <Lock className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
-          <div className="text-xs leading-relaxed">
-            <p className="font-bold text-red-300">
-              Conteúdo operacional bloqueado até revisão especializada
-            </p>
-            <p className="mt-1 text-red-100/90">
-              Esta ficha envolve risco elétrico, pressão ou circuito inverter. Na versão pública, são exibidos apenas identificação, coleta de observações, fontes oficiais e encaminhamento seguro (NR-10 / profissional habilitado).
-            </p>
-          </div>
-        </section>
-      )}
-
       {/* Ilustração técnica original */}
-      <TechnicalIllustration id={card.ilustracaoId} title={card.titulo} />
+      <TechnicalIllustration id={card.ilustracaoId} title={cleanTitle} />
 
-      {/* Causas fundamentadas e observações */}
+      {/* Causas e observações */}
       <section className="app-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div>
           <h2 className="text-sm font-bold text-primary-theme">Sintoma observado</h2>
@@ -155,7 +130,7 @@ export function CardDetailPage({
         </div>
 
         <div>
-          <h2 className="text-sm font-bold text-primary-theme">Possíveis causas fundamentadas</h2>
+          <h2 className="text-sm font-bold text-primary-theme">Possíveis causas</h2>
           <ul className="mt-2 space-y-1.5 text-xs text-secondary-theme list-disc pl-5">
             {card.causasFundamentadas.map((causa) => (
               <li key={causa}>{causa}</li>
@@ -164,7 +139,7 @@ export function CardDetailPage({
         </div>
 
         <div>
-          <h2 className="text-sm font-bold text-primary-theme">Observações de campo</h2>
+          <h2 className="text-sm font-bold text-primary-theme">O que observar em campo</h2>
           <ul className="mt-2 space-y-1.5 text-xs text-secondary-theme list-disc pl-5">
             {card.observacoesCampo.map((obs) => (
               <li key={obs}>{obs}</li>
@@ -177,9 +152,9 @@ export function CardDetailPage({
       <section className="app-card rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-primary-theme">Checklist de investigação</h2>
+            <h2 className="text-sm font-bold text-primary-theme">Checklist de verificação</h2>
             <p className="text-xs text-muted-theme">
-              {done} de {total} itens registrados. Concluir o checklist não constitui diagnóstico definitivo.
+              {done} de {total} itens concluídos
             </p>
           </div>
           <button
@@ -189,7 +164,7 @@ export function CardDetailPage({
             className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-theme px-2.5 py-1 text-xs font-semibold text-secondary-theme disabled:opacity-40"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reiniciar
+            Limpar
           </button>
         </div>
 
@@ -246,35 +221,33 @@ export function CardDetailPage({
         </ul>
       </section>
 
-      {/* Limitações */}
+      {/* Aviso de segurança conciso */}
       <section className="rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 flex items-start gap-3">
         <AlertTriangle className="h-5 w-5 shrink-0 text-[#F59E0B] mt-0.5" />
         <div className="text-xs leading-relaxed">
-          <p className="font-bold text-amber-300">Limitações e ressalvas</p>
+          <p className="font-bold text-amber-300">Aviso importante</p>
           <p className="mt-1 text-primary-theme/90">{card.limitacoes}</p>
         </div>
       </section>
 
-      {/* Anotações do técnico */}
+      {/* Anotações */}
       <section className="app-card rounded-2xl p-4 sm:p-5 space-y-2">
         <label htmlFor="card-field-note" className="text-sm font-bold text-primary-theme block">
-          Anotações do atendimento (salvas no aparelho)
+          Suas anotações (salvas no celular)
         </label>
         <textarea
           id="card-field-note"
           rows={3}
           value={note}
           onChange={(e) => onChangeNote(e.target.value)}
-          placeholder="Ex.: modelo observado, horário da falha, código exibido no visor, pendências para retorno..."
+          placeholder="Ex.: modelo observado, código no visor, peças pendentes..."
           className="app-input w-full rounded-xl p-3 text-xs leading-relaxed"
         />
       </section>
 
-      {/* Referências oficiais */}
+      {/* Manuais / Referências */}
       <section className="app-card rounded-2xl p-4 sm:p-5 space-y-2.5">
-        <h2 className="text-sm font-bold text-primary-theme">
-          Referências oficiais ({card.secaoReferencia})
-        </h2>
+        <h2 className="text-sm font-bold text-primary-theme">Fontes e manuais</h2>
         <div className="space-y-2">
           {card.referenciasIds.map((refId) => {
             const ref = getReferenceById(refId);
@@ -289,9 +262,7 @@ export function CardDetailPage({
               >
                 <div className="min-w-0">
                   <p className="font-bold text-primary-theme">{ref.titulo}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-theme">
-                    {ref.orgao} · {ref.versao} · Consulta: {ref.dataConsulta}
-                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-theme">{ref.orgao}</p>
                 </div>
                 <ExternalLink className="h-4 w-4 shrink-0 text-[#0EA5E9]" />
               </a>

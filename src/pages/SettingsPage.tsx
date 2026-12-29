@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import {
   CheckCircle2,
-  ClipboardCheck,
   Download,
   Moon,
   Share,
@@ -12,15 +11,13 @@ import {
   Upload,
 } from 'lucide-react';
 import { APP_CONFIG } from '../config/app.config';
-import { KNOWLEDGE_CARDS } from '../data/diagnostics';
-import { ERROR_CODES } from '../data/error-codes';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import {
   exportJsonFile,
   validateBackupPayload,
   type AppPersistState,
 } from '../services/storage';
-import type { AppRoute, FontScale, ThemeMode } from '../types/knowledge';
+import type { FontScale, ThemeMode } from '../types/knowledge';
 
 interface SettingsPageProps {
   theme: ThemeMode;
@@ -30,7 +27,6 @@ interface SettingsPageProps {
   onChangeFontScale: (scale: FontScale) => void;
   onRestoreBackup: (restored: AppPersistState) => void;
   onResetAllData: () => void;
-  onNavigate: (route: AppRoute) => void;
 }
 
 export function SettingsPage({
@@ -41,7 +37,6 @@ export function SettingsPage({
   onChangeFontScale,
   onRestoreBackup,
   onResetAllData,
-  onNavigate,
 }: SettingsPageProps) {
   const { canPromptInstall, isInstalled, promptInstall } = usePwaInstall();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -58,7 +53,7 @@ export function SettingsPage({
         return;
       }
       onRestoreBackup(valid);
-      setFeedback('Backup restaurado com sucesso no armazenamento local (IndexedDB).');
+      setFeedback('Backup restaurado com sucesso!');
     } catch {
       setFeedback('Não foi possível ler o arquivo selecionado.');
     } finally {
@@ -71,7 +66,7 @@ export function SettingsPage({
       <div>
         <h1 className="text-xl font-extrabold text-primary-theme">Configurações</h1>
         <p className="text-xs text-muted-theme mt-0.5">
-          Aparência, instalação PWA, backup/restauração (IndexedDB) e acesso ao painel de revisão.
+          Aparência, instalação no celular e backup dos seus dados.
         </p>
       </div>
 
@@ -87,7 +82,7 @@ export function SettingsPage({
       {/* Aparência */}
       <section className="app-card rounded-2xl p-4 space-y-4">
         <div className="space-y-2">
-          <p className="text-sm font-bold text-primary-theme">Tema da interface</p>
+          <p className="text-sm font-bold text-primary-theme">Tema</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               id="settings-theme-dark"
@@ -99,7 +94,7 @@ export function SettingsPage({
                   : 'border-theme text-secondary-theme'
               }`}
             >
-              <Moon className="h-4 w-4" /> Escuro (campo)
+              <Moon className="h-4 w-4" /> Escuro
             </button>
             <button
               id="settings-theme-light"
@@ -111,7 +106,7 @@ export function SettingsPage({
                   : 'border-theme text-secondary-theme'
               }`}
             >
-              <Sun className="h-4 w-4" /> Claro (sol/dia)
+              <Sun className="h-4 w-4" /> Claro
             </button>
           </div>
         </div>
@@ -130,7 +125,7 @@ export function SettingsPage({
                   : 'border-theme text-secondary-theme'
               }`}
             >
-              Padrão (100%)
+              Padrão
             </button>
             <button
               type="button"
@@ -141,7 +136,7 @@ export function SettingsPage({
                   : 'border-theme text-secondary-theme'
               }`}
             >
-              Ampliada (112%)
+              Ampliada
             </button>
           </div>
         </div>
@@ -152,7 +147,7 @@ export function SettingsPage({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Smartphone className="h-5 w-5 text-[#0EA5E9]" />
-            <h2 className="text-sm font-bold text-primary-theme">Instalar na tela inicial (PWA)</h2>
+            <h2 className="text-sm font-bold text-primary-theme">Instalar na tela inicial</h2>
           </div>
           {isInstalled && (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#22C55E]">
@@ -187,33 +182,14 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* Painel de gestão e revisão */}
-      <section className="app-card rounded-2xl p-4 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <ClipboardCheck className="h-5 w-5 text-[#F59E0B]" />
-          <h2 className="text-sm font-bold text-primary-theme">Gestão e revisão técnica</h2>
-        </div>
-        <p className="text-xs text-secondary-theme">
-          Organize rascunhos, filtre pendências e exporte o pacote de revisão para o especialista.
-        </p>
-        <button
-          id="open-review-panel-btn"
-          type="button"
-          onClick={() => onNavigate('revisao')}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 text-xs font-bold text-amber-300"
-        >
-          Abrir painel de preparação
-        </button>
-      </section>
-
-      {/* Backup e restauração */}
+      {/* Backup */}
       <section className="app-card rounded-2xl p-4 space-y-3">
-        <h2 className="text-sm font-bold text-primary-theme">Dados locais (IndexedDB)</h2>
+        <h2 className="text-sm font-bold text-primary-theme">Seus dados neste aparelho</h2>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
-              exportJsonFile('backup-split-pro-v2.json', state);
+              exportJsonFile('backup-split-pro.json', state);
               setFeedback('Backup JSON exportado.');
             }}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0EA5E9] px-4 text-xs font-bold text-[#091D30]"
@@ -249,16 +225,13 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* Versão e termos */}
-      <section className="app-card rounded-2xl p-4 space-y-2 text-xs leading-relaxed text-secondary-theme">
-        <p>
-          <strong className="text-primary-theme">Produto:</strong> {APP_CONFIG.nome} v{APP_CONFIG.versaoApp}
+      {/* Sobre */}
+      <section className="app-card rounded-2xl p-4 space-y-1.5 text-xs leading-relaxed text-secondary-theme">
+        <p className="font-bold text-primary-theme">
+          {APP_CONFIG.nome} — Versão {APP_CONFIG.versaoApp}
         </p>
         <p>
-          <strong className="text-primary-theme">Base de conhecimento:</strong> {APP_CONFIG.versaoBase} ({KNOWLEDGE_CARDS.length} fichas reais, {ERROR_CODES.length} códigos auditados)
-        </p>
-        <p>
-          <strong className="text-primary-theme">Termos e responsabilidade:</strong> ferramenta de apoio documental para consulta em campo. Não substitui capacitação profissional, manual oficial do fabricante nem normas de segurança (NR-10 / NR-35 / ABNT NBR 5410). Nenhum registro possui aprovação técnica fictícia.
+          Guia visual de apoio para consulta rápida em campo. Confira sempre as especificações do manual oficial do fabricante e siga as normas de segurança aplicáveis (NR-10, NR-35 e ABNT NBR 5410).
         </p>
       </section>
     </div>

@@ -1,6 +1,6 @@
 import { AlertTriangle, ExternalLink, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
+import { RiskBadge } from '../components/StatusBadges';
 import { ERROR_CODES } from '../data/error-codes';
 import { MANUFACTURERS } from '../data/manufacturers';
 import { getReferenceById } from '../data/references';
@@ -27,17 +27,16 @@ export function ErrorCodesPage() {
   return (
     <div className="animate-view space-y-4">
       <div>
-        <h1 className="text-xl font-extrabold text-primary-theme">Códigos de Falhas</h1>
+        <h1 className="text-xl font-extrabold text-primary-theme">Códigos de Erro</h1>
         <p className="text-xs text-muted-theme mt-0.5">
-          {ERROR_CODES.length} registros auditados por fabricante. Confirme sempre o modelo exato na etiqueta.
+          {ERROR_CODES.length} códigos de consulta rápida por marca. Confirme sempre o modelo na etiqueta.
         </p>
       </div>
 
-      {/* Alerta obrigatório */}
       <div className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 flex items-start gap-2.5 text-xs leading-relaxed">
         <AlertTriangle className="h-4 w-4 shrink-0 text-[#F59E0B] mt-0.5" />
         <p className="text-primary-theme/90">
-          <strong>Atenção:</strong> um código exibido não é diagnóstico conclusivo e pode mudar de significado dentro da mesma marca (ex.: <strong>Elgin E1</strong> e <strong>Midea P0/P4</strong>). Nunca extrapole para todos os modelos.
+          O mesmo código pode mudar de significado conforme a linha (ex.: <strong>Elgin E1</strong> e <strong>Midea P0/P4</strong>). Confirme sempre no manual do modelo instalado.
         </p>
       </div>
 
@@ -114,28 +113,21 @@ export function ErrorCodesPage() {
                     </h2>
                   </div>
                 </div>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
                 <RiskBadge level={item.risco} />
-                <ReviewStatusBadge status={item.statusRevisao} />
               </div>
 
               <div className="space-y-1.5 rounded-xl border border-theme p-3 text-xs leading-relaxed">
                 <p className="text-secondary-theme">
-                  <strong className="text-primary-theme">Aplicabilidade:</strong>{' '}
+                  <strong className="text-primary-theme">Linha/modelo:</strong>{' '}
                   {item.linhaModeloAplicavel}
                 </p>
                 <p className="text-secondary-theme">
-                  <strong className="text-primary-theme">Referência / Causa:</strong>{' '}
+                  <strong className="text-primary-theme">Causa provável:</strong>{' '}
                   {item.causaDocumentada}
                 </p>
                 <p className="text-secondary-theme">
-                  <strong className="text-[#22C55E]">Ação segura:</strong>{' '}
+                  <strong className="text-[#22C55E]">O que verificar:</strong>{' '}
                   {item.acaoSeguraRecomendada}
-                </p>
-                <p className="text-amber-300/95">
-                  <strong>Limitação:</strong> {item.limitacao}
                 </p>
               </div>
 
@@ -146,9 +138,7 @@ export function ErrorCodesPage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0EA5E9] hover:underline"
                 >
-                  <span>
-                    Fonte: {firstRef.orgao} ({item.secaoReferencia})
-                  </span>
+                  <span>Manual / suporte: {firstRef.orgao}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}

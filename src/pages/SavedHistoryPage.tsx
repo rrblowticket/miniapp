@@ -1,5 +1,5 @@
 import { Bookmark, ChevronRight, Clock, ClipboardList, Trash2 } from 'lucide-react';
-import { ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
+import { RiskBadge } from '../components/StatusBadges';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import type { KnowledgeCard, ServiceRecord } from '../types/knowledge';
 
@@ -30,22 +30,21 @@ export function SavedHistoryPage({
   return (
     <div className="animate-view space-y-6">
       <div>
-        <h1 className="text-xl font-extrabold text-primary-theme">Favoritos e Histórico</h1>
+        <h1 className="text-xl font-extrabold text-primary-theme">Salvos e Histórico</h1>
         <p className="text-xs text-muted-theme mt-0.5">
-          Fichas salvas, acessos recentes, checklists iniciados e atendimentos registrados localmente.
+          Seus guias favoritos, checklists em andamento e últimos acessos.
         </p>
       </div>
 
-      {/* Favoritos */}
       <section className="space-y-2.5">
         <h2 className="inline-flex items-center gap-2 text-sm font-bold text-primary-theme">
           <Bookmark className="h-4 w-4 text-[#22C55E]" />
-          Fichas salvas ({favCards.length})
+          Guias favoritos ({favCards.length})
         </h2>
 
         {favCards.length === 0 ? (
           <div className="app-card rounded-2xl p-6 text-center text-xs text-muted-theme">
-            Nenhuma ficha salva ainda. Toque no marcador em qualquer ficha para deixá-la aqui.
+            Nenhum guia salvo ainda. Toque em <strong>Salvar</strong> em qualquer guia para acessá-lo rápido aqui.
           </div>
         ) : (
           <div className="grid gap-2.5 md:grid-cols-2">
@@ -56,11 +55,12 @@ export function SavedHistoryPage({
                   onClick={() => onSelectCard(card)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <div className="flex flex-wrap gap-1.5 mb-1.5">
+                  <div className="mb-1.5">
                     <RiskBadge level={card.risco} />
-                    <ReviewStatusBadge status={card.statusRevisao} />
                   </div>
-                  <p className="text-sm font-bold text-primary-theme">{card.titulo}</p>
+                  <p className="text-sm font-bold text-primary-theme">
+                    {card.titulo.replace(/\s*\(área restrita\)/i, '')}
+                  </p>
                 </button>
                 <button
                   type="button"
@@ -76,7 +76,6 @@ export function SavedHistoryPage({
         )}
       </section>
 
-      {/* Checklists iniciados */}
       <section className="space-y-2.5">
         <h2 className="inline-flex items-center gap-2 text-sm font-bold text-primary-theme">
           <ClipboardList className="h-4 w-4 text-[#0EA5E9]" />
@@ -94,7 +93,9 @@ export function SavedHistoryPage({
                 className="app-card app-card-interactive flex w-full items-center justify-between gap-2 rounded-xl p-3 text-left"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-primary-theme">{card.titulo}</p>
+                  <p className="truncate text-xs font-bold text-primary-theme">
+                    {card.titulo.replace(/\s*\(área restrita\)/i, '')}
+                  </p>
                   <p className="text-[11px] font-mono text-[#22C55E]">
                     {checklists[card.id]?.length ?? 0} / {card.pontosInvestigacao.length} concluídos
                   </p>
@@ -106,7 +107,6 @@ export function SavedHistoryPage({
         )}
       </section>
 
-      {/* Últimos acessos */}
       {recentCards.length > 0 && (
         <section className="space-y-2.5">
           <h2 className="inline-flex items-center gap-2 text-sm font-bold text-primary-theme">
@@ -121,7 +121,9 @@ export function SavedHistoryPage({
                 onClick={() => onSelectCard(card)}
                 className="app-card app-card-interactive flex w-full items-center justify-between rounded-xl p-3 text-left text-xs font-semibold text-primary-theme"
               >
-                <span className="truncate">{card.titulo}</span>
+                <span className="truncate">
+                  {card.titulo.replace(/\s*\(área restrita\)/i, '')}
+                </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-[#0EA5E9]" />
               </button>
             ))}
@@ -130,7 +132,7 @@ export function SavedHistoryPage({
       )}
 
       <div className="app-card rounded-xl p-3.5 text-xs text-secondary-theme">
-        Atendimentos registrados em Ferramentas: <strong>{serviceRecords.length}</strong>.
+        Atendimentos salvos em Ferramentas: <strong>{serviceRecords.length}</strong>.
       </div>
     </div>
   );

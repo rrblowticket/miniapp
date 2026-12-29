@@ -6,14 +6,14 @@ import {
   Clock,
   Search,
   SearchCode,
-  ShieldAlert,
+  Snowflake,
   Stethoscope,
 } from 'lucide-react';
 import { APP_CONFIG } from '../config/app.config';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import { ERROR_CODES } from '../data/error-codes';
 import type { AppRoute, KnowledgeCard } from '../types/knowledge';
-import { ReviewStatusBadge } from '../components/StatusBadges';
+import { RiskBadge } from '../components/StatusBadges';
 
 interface HomePageProps {
   globalQuery: string;
@@ -41,22 +41,17 @@ export function HomePage({
     .filter((c): c is KnowledgeCard => Boolean(c))
     .slice(0, 3);
 
-  const documentedCount = KNOWLEDGE_CARDS.filter((c) => c.statusRevisao === 'DOCUMENTADO').length;
-  const pendingCount = KNOWLEDGE_CARDS.filter(
-    (c) => c.statusRevisao === 'PENDENTE DE REVISÃO TÉCNICA'
-  ).length;
-
   return (
     <div className="animate-view space-y-6">
-      {/* Hero compacto */}
+      {/* Hero limpo de E-book App */}
       <section className="app-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-[#0EA5E9]/15 border border-[#0EA5E9]/35 px-3 py-1 text-[11px] font-bold text-[#38BDF8]">
-            {APP_CONFIG.nome} · v{APP_CONFIG.versaoApp}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0EA5E9]/15 border border-[#0EA5E9]/35 px-3 py-1 text-[11px] font-bold text-[#38BDF8]">
+            <Snowflake className="h-3.5 w-3.5" />
+            {APP_CONFIG.nome}
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
-            <ShieldAlert className="h-3.5 w-3.5" />
-            Em validação técnica
+          <span className="text-[11px] font-semibold text-[#22C55E]">
+            Guia Visual · v{APP_CONFIG.versaoApp}
           </span>
         </div>
 
@@ -94,25 +89,23 @@ export function HomePage({
           </button>
         </form>
 
-        {/* Contagem real e transparente da base */}
+        {/* Resumo direto do conteúdo */}
         <div className="grid grid-cols-3 gap-2 pt-1 text-center">
           <div className="rounded-xl border border-theme px-2 py-2.5">
             <p className="font-mono text-lg font-extrabold text-[#38BDF8]">
               {KNOWLEDGE_CARDS.length}
             </p>
-            <p className="text-[11px] font-medium text-muted-theme">Fichas reais</p>
+            <p className="text-[11px] font-medium text-muted-theme">Guias práticos</p>
           </div>
           <div className="rounded-xl border border-theme px-2 py-2.5">
             <p className="font-mono text-lg font-extrabold text-[#22C55E]">
-              {documentedCount}
+              {ERROR_CODES.length}
             </p>
-            <p className="text-[11px] font-medium text-muted-theme">Documentadas</p>
+            <p className="text-[11px] font-medium text-muted-theme">Códigos de erro</p>
           </div>
           <div className="rounded-xl border border-theme px-2 py-2.5">
-            <p className="font-mono text-lg font-extrabold text-[#F59E0B]">
-              {pendingCount}
-            </p>
-            <p className="text-[11px] font-medium text-muted-theme">Em revisão</p>
+            <p className="font-mono text-lg font-extrabold text-[#F59E0B]">8</p>
+            <p className="text-[11px] font-medium text-muted-theme">Diagramas</p>
           </div>
         </div>
       </section>
@@ -135,7 +128,7 @@ export function HomePage({
         >
           <SearchCode className="h-5 w-5 text-[#38BDF8]" />
           <p className="mt-2.5 text-sm font-bold text-primary-theme">Códigos</p>
-          <p className="text-[11px] text-muted-theme">{ERROR_CODES.length} auditados</p>
+          <p className="text-[11px] text-muted-theme">{ERROR_CODES.length} códigos</p>
         </button>
         <button
           type="button"
@@ -144,7 +137,7 @@ export function HomePage({
         >
           <BookOpen className="h-5 w-5 text-[#22C55E]" />
           <p className="mt-2.5 text-sm font-bold text-primary-theme">Biblioteca</p>
-          <p className="text-[11px] text-muted-theme">Fontes e glossário</p>
+          <p className="text-[11px] text-muted-theme">Guias e manuais</p>
         </button>
         <button
           type="button"
@@ -153,7 +146,7 @@ export function HomePage({
         >
           <Calculator className="h-5 w-5 text-[#F59E0B]" />
           <p className="mt-2.5 text-sm font-bold text-primary-theme">Ferramentas</p>
-          <p className="text-[11px] text-muted-theme">BTUs e registro</p>
+          <p className="text-[11px] text-muted-theme">BTUs e orçamento</p>
         </button>
       </section>
 
@@ -201,7 +194,7 @@ export function HomePage({
           <div className="flex items-center justify-between">
             <h2 className="inline-flex items-center gap-2 text-base font-bold text-primary-theme">
               <Clock className="h-4 w-4 text-[#0EA5E9]" />
-              Acessos recentes
+              Últimos acessos
             </h2>
             <button
               type="button"
@@ -223,7 +216,7 @@ export function HomePage({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-primary-theme">{card.titulo}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <ReviewStatusBadge status={card.statusRevisao} />
+                    <RiskBadge level={card.risco} />
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 shrink-0 text-[#0EA5E9]" />

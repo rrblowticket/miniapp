@@ -1,9 +1,9 @@
-import { Bookmark, ChevronRight, Lock, Search, X } from 'lucide-react';
+import { Bookmark, ChevronRight, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { RiskBadge } from '../components/StatusBadges';
 import { APP_CONFIG } from '../config/app.config';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import type { EquipmentTechnology, KnowledgeCard } from '../types/knowledge';
-import { RestrictedBadge, ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
 import { matchesSearchTerms } from '../utils/calculations';
 
 interface DiagnosticsPageProps {
@@ -26,16 +26,14 @@ export function DiagnosticsPage({
   const [query, setQuery] = useState(initialQuery);
   const [categoryId, setCategoryId] = useState(initialCategory || 'todos');
   const [technology, setTechnology] = useState<'Todas' | EquipmentTechnology>('Todas');
-  const [onlySafe, setOnlySafe] = useState(false);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     return KNOWLEDGE_CARDS.filter((card) => {
       if (categoryId !== 'todos' && card.categoriaId !== categoryId) return false;
       if (technology !== 'Todas' && card.tecnologia !== 'Ambos' && card.tecnologia !== technology) {
         return false;
       }
-      if (onlySafe && card.bloqueadoOperacional) return false;
       if (!q) return true;
       const hay = [
         card.titulo,
@@ -47,7 +45,7 @@ export function DiagnosticsPage({
       ].join(' ');
       return matchesSearchTerms(hay, q);
     });
-  }, [query, categoryId, technology, onlySafe]);
+  }, [query, categoryId, technology]);
 
   const activeCategoryIds = new Set(KNOWLEDGE_CARDS.map((c) => c.categoriaId));
   const visibleCategories = APP_CONFIG.categorias.filter((cat) => activeCategoryIds.has(cat.id));
@@ -55,9 +53,9 @@ export function DiagnosticsPage({
   return (
     <div className="animate-view space-y-4">
       <div>
-        <h1 className="text-xl font-extrabold text-primary-theme">Diagnósticos e Fichas</h1>
+        <h1 className="text-xl font-extrabold text-primary-theme">Guias de Diagnóstico</h1>
         <p className="text-xs text-muted-theme mt-0.5">
-          Pesquise por sintoma, equipamento ou tecnologia. Fichas de alto risco exibem apenas triagem segura.
+          Pesquise por sintoma, equipamento ou termo popular (ex.: pingando, barulho, não gela).
         </p>
       </div>
 
@@ -69,7 +67,7 @@ export function DiagnosticsPage({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar sintoma, peça, NR-10 ou modelo..."
+          placeholder="Buscar sintoma, peça ou modelo..."
           className="app-input h-12 w-full rounded-xl pl-11 pr-10 text-sm"
         />
         {query && (
@@ -113,7 +111,7 @@ export function DiagnosticsPage({
         ))}
       </div>
 
-      {/* Filtros secundários */}
+      {/* Filtro de tecnologia */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-1.5">
           {(['Todas', 'On/Off', 'Inverter'] as const).map((tech) => (
@@ -132,81 +130,81 @@ export function DiagnosticsPage({
           ))}
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-secondary-theme">
-          <input
-            type="checkbox"
-            checked={onlySafe}
-            onChange={(e) => setOnlySafe(e.target.checked)}
-            className="h-4 w-4 accent-[#0EA5E9]"
-          />
-          <span>Ocultar fichas restritas</span>
-        </label>
+        <span className="text-muted-theme">
+          {filtered.length} {filtered.length === 1 ? 'guia' : 'guias'}
+        </span>
       </div>
 
-      <p className="text-xs text-muted-theme">
-        {filtered.length} {filtered.length === 1 ? 'ficha encontrada' : 'fichas encontradas'}
-      </p>
+      {/* Lista de guias */}
+      {filtered.length === 0 ? (
+        <div className="app-card rounded-2xl p-8 text-center">
+          <p className="text-sm font-bold text-primary-theme">Nenhum guia encontrado</p>
+          <p className="mt-1 text-xs text-muted-theme">
+            Tente buscar por outro termo ou limpe os filtros acima.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {filtered.map((card) => {
+            const isFav = favorites.includes(card.id);
+            const done = checklists[card.id]?.length ?? 0;
+            const total = card.pontosInvestigacao.length;
+            const cleanTitle = card.titulo.replace(/\s*\(área restrita\)/i, '');
+            return (
+              <article
+                key={card.id}
+                className="app-card app-card-interactive rounded-2xl p-4 flex flex-col justify-between gap-3 transition"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCard(card)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <RiskBadge level={card.risco} />
+                      <span className="rounded-lg border border-theme px-2 py-0.5 text-[11px] font-medium text-muted-theme">
+                        {card.tecnologia}
+                      </span>
+                    </div>
 
-      {/* Lista de fichas */}
-      <div className="grid gap-3 md:grid-cols-2">
-        {filtered.map((card) => {
-          const isFav = favorites.includes(card.id);
-          const done = checklists[card.id]?.length ?? 0;
-          const total = card.pontosInvestigacao.length;
-          return (
-            <article
-              key={card.id}
-              className="app-card app-card-interactive rounded-2xl p-4 flex flex-col justify-between gap-3 transition"
-            >
-              <div className="flex items-start justify-between gap-2">
+                    <h2 className="mt-2.5 text-[15px] font-bold leading-snug text-primary-theme">
+                      {cleanTitle}
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-secondary-theme line-clamp-2">
+                      {card.sintomaObservado}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleFavorite(card.id)}
+                    aria-label={isFav ? 'Remover dos favoritos' : 'Favoritar guia'}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+                      isFav
+                        ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]'
+                        : 'border-theme text-muted-theme hover:text-primary-theme'
+                    }`}
+                  >
+                    <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => onSelectCard(card)}
-                  className="min-w-0 flex-1 text-left"
+                  className="flex items-center justify-between border-t border-theme pt-2.5 text-xs font-semibold text-[#0EA5E9]"
                 >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <RiskBadge level={card.risco} />
-                    <ReviewStatusBadge status={card.statusRevisao} />
-                    {card.bloqueadoOperacional && <RestrictedBadge />}
-                  </div>
-
-                  <h2 className="mt-2.5 text-[15px] font-bold leading-snug text-primary-theme">
-                    {card.titulo}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-secondary-theme line-clamp-2">
-                    {card.sintomaObservado}
-                  </p>
+                  <span>
+                    Abrir guia · Checklist {done}/{total}
+                  </span>
+                  <ChevronRight className="h-4 w-4" />
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => onToggleFavorite(card.id)}
-                  aria-label={isFav ? 'Remover dos favoritos' : 'Favoritar ficha'}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
-                    isFav
-                      ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]'
-                      : 'border-theme text-muted-theme hover:text-primary-theme'
-                  }`}
-                >
-                  <Bookmark className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectCard(card)}
-                className="flex items-center justify-between border-t border-theme pt-2.5 text-xs font-semibold text-[#0EA5E9]"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {card.bloqueadoOperacional && <Lock className="h-3.5 w-3.5 text-red-400" />}
-                  {card.referenciasIds.length} ref. · {done}/{total} checklist
-                </span>
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </article>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
