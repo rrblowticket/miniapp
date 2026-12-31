@@ -10,16 +10,16 @@ const TEST_TOKEN = 'kiwify-token-de-teste';
 const TEST_MAPPINGS: ProductMapping[] = [
   {
     slug: 'plano_basico_pdf',
-    name: 'Plano Básico — Diagnóstico Split Pro 5.0 (PDF)',
+    name: 'Plano Básico — Instala Split Pro (PDF)',
     planType: 'basic_pdf',
     grantsAppAccess: false,
-    entitlementKey: 'diagnostico_pdf_5_0',
+    entitlementKey: 'instala_split_pro',
     kiwifyProductIds: ['prod-basic-fixture'],
     kiwifyOfferIds: ['offer-basic-fixture'],
   },
   {
     slug: 'plano_completo_central_split_pro',
-    name: 'Plano Completo Central Split Pro',
+    name: 'Plano Completo — Instala Split Pro + Diagnóstico 5.0 + App Central Split Pro',
     planType: 'complete_app',
     grantsAppAccess: true,
     entitlementKey: 'app_central_split_pro',
@@ -188,7 +188,7 @@ describe('Fase 06 — Integração Oficial Kiwify Webhook (11 cenários)', () =>
     expect(access.accessState).toBe('active');
   });
 
-  it('9. oferta desconhecida e Plano Básico PDF 5.0 não liberam o app pago', async () => {
+  it('9. oferta desconhecida e Plano Básico Instala Split Pro PDF não liberam o app pago', async () => {
     const repo = new InMemoryCommerceRepository(TEST_MAPPINGS);
 
     const unknown = signBody({ order_id: 'ord-unk', order_status: 'paid', webhook_event_type: 'order_approved', Customer: { email: 'unk@teste.com' }, Product: { product_id: 'prod-nao-mapeado' } });

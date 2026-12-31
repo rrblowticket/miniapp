@@ -9,6 +9,7 @@ import {
 } from '../accessService';
 import { checkRateLimit, resetRateLimitsForTests } from '../rateLimit';
 import {
+  createApiKeyOnlyFetch,
   createSupabaseServiceClient,
   isValidSupabaseSecretKey,
   verifyBearerUser,
@@ -64,6 +65,7 @@ describe('Fase 08 & 09 — Matriz de 7 Perfis, SoD, Rate Limit e Auditoria', () 
     expect(p2.hasAppAccess).toBe(false);
     expect(p3.accessState).toBe('active');
     expect(p3.hasAppAccess).toBe(true);
+    expect(p3.hasBasicPdfAccess).toBe(true);
     expect(p3.hasOrderBumpAccess).toBe(false);
     expect(p4.accessState).toBe('revoked');
     expect(p4.hasAppAccess).toBe(false);
@@ -220,6 +222,37 @@ describe('Fase 08 & 09 — Matriz de 7 Perfis, SoD, Rate Limit e Auditoria', () 
       id: 'u-1',
       email: 'user@test.com',
       emailVerified: true,
+    });
+  });
+
+  it('createApiKeyOnlyFetch envia chave apenas no header apikey e preserva Authorization Bearer de usuário', async () => {
+    const captured: Array<{ apikey: string | null; auth: string | null }> = [];
+    const mockFetch = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      const h = new Headers(init?.headers);
+      captured.push({ apikey: h.get('apikey'), auth: h.get('Authorization') });
+      return new Response('{}', { status: 200 });
+    });
+
+    const wrapped = createApiKeyOnlyFetch('sb_secret_testkey1234567890', mockFetch as unknown as typeof fetch);
+
+    // Quando o SDK copia a chave secreta em Authorization: Bearer, ela deve ser removida
+    await wrapped('https://qlowgmipqqtanbmddaaw.supabase.co/rest/v1/profiles', {
+      headers: {
+        apikey: 'sb_secret_testkey1234567890',
+        Authorization: 'Bearer sb_secret_testkey1234567890',
+      },
+    });
+    expect(captured[0]).toEqual({ apikey: 'sb_secret_testkey1234567890', auth: null });
+
+    // Quando existe JWT de sessão do usuário, Authorization é preservado
+    await wrapped('https://qlowgmipqqtanbmddaaw.supabase.co/auth/v1/user', {
+      headers: {
+        Authorization: 'Bearer header.payload.signature',
+      },
+    });
+    expect(captured[1]).toEqual({
+      apikey: 'sb_secret_testkey1234567890',
+      auth: 'Bearer header.payload.signature',
     });
   });
 });

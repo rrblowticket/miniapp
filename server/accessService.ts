@@ -6,7 +6,7 @@ import type {
 } from './types';
 
 export const APP_ENTITLEMENT_KEY = 'app_central_split_pro';
-export const BASIC_PDF_ENTITLEMENT_KEY = 'diagnostico_pdf_5_0';
+export const BASIC_PDF_ENTITLEMENT_KEY = 'instala_split_pro';
 export const ORDER_BUMP_ENTITLEMENT_KEY = 'ferramentas_tecnico_moderno';
 
 // Compatibilidade de leitura com chaves legadas da migration v3 inicial
@@ -106,7 +106,7 @@ export async function evaluateUserAccess(params: {
       accessState: 'active',
       hasAppAccess: true,
       hasOrderBumpAccess,
-      hasBasicPdfAccess,
+      hasBasicPdfAccess: true,
       activeEntitlements,
       purchasesCount: purchases.length,
       lastPurchaseStatus,
@@ -162,7 +162,7 @@ export async function evaluateUserAccess(params: {
       purchasesCount: purchases.length,
       lastPurchaseStatus,
       reason:
-        'Conta possui apenas o Plano Básico (Diagnóstico Split Pro 5.0 em PDF). Sem acesso aos módulos exclusivos do aplicativo.',
+        'Conta possui apenas o Plano Básico (Instala Split Pro em PDF). Sem acesso aos módulos exclusivos do aplicativo (Diagnóstico 5.0 e Central Split Pro pertencem ao Plano Completo).',
     };
   }
 

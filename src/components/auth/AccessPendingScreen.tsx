@@ -15,7 +15,7 @@ export function AccessPendingScreen({ basicPlanOnly }: { basicPlanOnly?: boolean
         </h1>
         <p className="text-xs text-secondary-theme leading-relaxed">
           {basicPlanOnly
-            ? 'Identificamos sua licença do Plano Básico — Diagnóstico Split Pro 5.0 em PDF. Este plano não inclui acesso aos módulos exclusivos do aplicativo Central Split Pro (disponíveis no Plano Completo).'
+            ? 'Identificamos sua licença do Plano Básico — Instala Split Pro (PDF). Este plano não inclui Diagnóstico 5.0 nem acesso aos módulos exclusivos do aplicativo Central Split Pro (disponíveis no Plano Completo).'
             : reason ??
               'O simples cadastro de um e-mail não libera as funcionalidades pagas. Aguardamos a confirmação de uma licença ativa vinculada ao seu e-mail.'}
         </p>

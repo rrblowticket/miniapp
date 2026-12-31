@@ -13,15 +13,15 @@
 | Auditoria da base técnica | `npm run audit-kb` | **APROVADO** | 24 referências oficiais; 21 fichas (14 públicas / 7 servidor); 36 códigos (8 públicos / 28 servidor); 8 instalações (0 públicas / 8 servidor); 0 erros, 0 vazamentos |
 | Lint (frontend + backend) | `npm run lint` | **APROVADO** | `eslint .` — 0 erros, 0 avisos |
 | Tipagem TypeScript (`src/`, `api/`, `server/`) | `tsc -b` (em `npm run build`) | **APROVADO** | Strict mode ativo em `tsconfig.app.json`, `tsconfig.node.json` e `tsconfig.server.json` |
-| Build de produção | `vite build` | **APROVADO** | `dist/assets/index-DhzzieWP.js` (`754.54 kB`, gzip `201.88 kB`) — aviso informativo de chunk > 500 kB |
-| Testes automatizados | `npm test` (`vitest run`) | **APROVADO** | **6 arquivos, 49 testes aprovados** (729 ms) |
+| Build de produção | `vite build` | **APROVADO** | `dist/assets/index-CmF9mtUe.js` (`754.55 kB`, gzip `201.88 kB`), `index-BkXVL_cc.css` (`37.21 kB`, gzip `7.74 kB`) — aviso informativo de chunk > 500 kB |
+| Testes automatizados | `npm test` (`vitest run`) | **APROVADO** | **6 arquivos, 50 testes aprovados** (890 ms) |
 | Vulnerabilidades npm | `npm audit` | **APROVADO** | `0 vulnerabilities` |
 | Auditoria de bundle e vazamentos | `server/__tests__/bundle-and-catalog-security.test.ts` | **APROVADO** | Varredura de todos os 43 IDs pendentes, `SUPABASE_SECRET_KEY`, regex `/sb_secret_[A-Za-z0-9_-]{8,}/`, `SUPABASE_SERVICE_ROLE_KEY`, `KIWIFY_WEBHOOK_TOKEN`, `InMemoryCommerceRepository`, `ReviewAdminPage` e `pendingCatalog` em `dist/assets/*.js` |
 | E2E mobile e desktop | Playwright (`390×844` e `1280×800`) | **APROVADO** | 0 erros de console/página, 0 overflow horizontal, `manifest.json` (`Central Split Pro`) e `sw.js` v3.0.0 validados, bloqueio fail-closed visível (executado na etapa v3.1 anterior) |
 
 ---
 
-## 2. Cobertura dos Testes Automatizados (6 arquivos, 49 testes)
+## 2. Cobertura dos Testes Automatizados (6 arquivos, 50 testes)
 
 ### `src/__tests__/app.test.ts` (15 testes)
 - Cálculo preliminar de BTUs (manhã, tarde, acima de 30k), orçamento simples, busca com acentos/sinônimos (incluindo `CH05` retornando apenas código documentado, sem ficha restrita no bundle, e `'dreno'` retornando fichas documentadas), travas comerciais padrão, RBAC fail-closed, ausência de aprovações fictícias, integridade de referências, validação de backup JSON e validação estrita de `isValidSupabasePublishableKey` (`sb_publishable_...` apenas).
@@ -47,18 +47,19 @@
 6. Eventos fora de ordem (`order_refunded` antes de `order_approved`) impedem reativação indevida.
 7. Comprador com múltiplas compras.
 8. Reembolso de uma compra preserva outra compra válida ativa.
-9. Oferta desconhecida (`unmapped_offer`) e Plano Básico PDF (`basic_plan_only`) não liberam o app pago.
+9. Oferta desconhecida (`unmapped_offer`) e Plano Básico Instala Split Pro PDF (`instala_split_pro`) não liberam o app pago.
 10. E-mail diferente do comprador permanece sem acesso (`pending_purchase`).
 11. Suporte a `order_bumps[]` e licença independente `ferramentas_tecnico_moderno`.
 
-### `server/__tests__/security-access.test.ts` (7 testes)
-- Matriz dos 7 perfis de homologação (sem licença, Plano Básico PDF, Plano Completo, licença revogada, Order Bump independente, Administrador, Especialista Revisor).
+### `server/__tests__/security-access.test.ts` (8 testes)
+- Matriz dos 7 perfis de homologação alinhada à oferta aprovada (sem licença, Plano Básico `instala_split_pro`, Plano Completo `app_central_split_pro` incluindo `hasBasicPdfAccess: true`, licença revogada, Order Bump `ferramentas_tecnico_moderno`, Administrador, Especialista Revisor).
 - Negação de acesso para e-mail não verificado ou sem compra.
 - Bloqueio `403` para cliente comum tentando conceder/revogar acesso ou aprovar revisão técnica.
 - Segregação estrita de funções (SoD): `admin` gerencia licenças/acessos com justificativa obrigatória (≥ 10 chars) e trilha em `audit_logs`, mas recebe `403` ao tentar definir status `'Aprovado'` em revisão técnica (exclusivo de `specialist_reviewer`).
 - Rate limiting sliding-window (`429`).
 - Validação de `isValidSupabaseSecretKey` / `createSupabaseServiceClient()` aceitando somente `SUPABASE_SECRET_KEY` (`sb_secret_...`) e rejeitando chaves legadas `eyJ...` ou `sb_publishable_...`.
 - Endurecimento de `verifyBearerUser()` rejeitando `sb_publishable_...`, `sb_secret_...` e tokens não-JWT em `Authorization: Bearer` sem chamar `auth.getUser`.
+- `createApiKeyOnlyFetch()`: remove a chave secreta copiada em `Authorization: Bearer`, mantém `apikey` e preserva `Authorization: Bearer <user-jwt>` de sessões de usuários.
 
 ### `server/__tests__/bundle-and-catalog-security.test.ts` (2 testes)
 - Confirma ausência física de todos os **43 IDs pendentes** (7 fichas + 28 códigos + 8 instalações) em `dist/assets/*.js`.
@@ -66,15 +67,20 @@
 
 ---
 
-## 3. O Que Foi Simulado vs. O Que Aguarda Credenciais Reais
+## 3. Diagnóstico ao Vivo no Supabase e O Que Ainda Aguarda Execução
 
 - **Validado localmente com fixtures isoladas (`server/__tests__/helpers/inMemoryCommerceRepository.ts`):** webhook Kiwify (11 cenários), matriz dos 7 perfis, regras de SoD, auditoria do painel administrativo e revisão técnica.
-- **Não testado ao vivo (bloqueado exclusivamente por ausência de credenciais externas no ambiente):**
-  - Execução das migrations `v2`, `v3` e `v3.1` e políticas RLS ao vivo no projeto Supabase `qlowgmipqqtanbmddaaw` (script `scripts/supabase-migrate-and-verify.mjs` pronto; aguarda `SUPABASE_ACCESS_TOKEN`);
-  - Criação e validação ao vivo dos 7 usuários sintéticos de homologação (script `scripts/seed-homologation-users.mjs` pronto; aguarda `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`);
-  - Login real (senha / OTP / recuperação) via servidor Supabase Auth;
-  - Configuração de variáveis `preview` e geração automática do Shareable Link 24h na Vercel (script `scripts/configure-vercel-preview.mjs` pronto; aguarda `VERCEL_TOKEN`);
-  - Recebimento real de webhook enviado pelo painel da Kiwify (**Testar Webhook**; aguarda IDs reais e `KIWIFY_WEBHOOK_TOKEN`);
+- **Diagnóstico real executado em `qlowgmipqqtanbmddaaw` (`central-split-pro`, `sa-east-1`, `ACTIVE_HEALTHY`, Postgres `17.12.0.012`):**
+  - `GET /v1/projects/qlowgmipqqtanbmddaaw` → HTTP `200`.
+  - `GET /v1/projects/qlowgmipqqtanbmddaaw/database/migrations` → HTTP `200 []`.
+  - `public` possui atualmente `0` tabelas (`has_v2=false`, `has_v3=false`).
+  - **Bloqueio real identificado:** `POST /v1/projects/qlowgmipqqtanbmddaaw/database/query` autenticou com `current_user = "supabase_read_only_user"` (mesmo com `read_only: false`), retornando `HTTP 400 / ERROR 25006: cannot execute CREATE EXTENSION in a read-only transaction`. O PAT configurado não possui permissão de escrita em banco.
+- **Aguardando credenciais / ação externa para concluir ao vivo:**
+  - Execução das migrations `v2`, `v3` e `v3.1` (PAT com permissão Read/Write em `qlowgmipqqtanbmddaaw` ou execução manual no SQL Editor);
+  - Criação das 7 contas exclusivamente sintéticas (`@splitpro-homolog.local`) e validação real de RLS, bloqueio de autoelevação com reconsulta, SoD, isolamento cruzado e concessão/revogação ao vivo (`scripts/seed-homologation-users.mjs`; aguarda `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`);
+  - Configuração manual das 4 variáveis no painel da Vercel (Target `Preview`, branch `feat/central-split-pro-3.0`);
+  - Geração do Shareable Link de 24h na Vercel (`scripts/configure-vercel-preview.mjs`; aguarda `VERCEL_TOKEN`);
+  - Recebimento real de webhook enviado pelo painel da Kiwify (aguarda IDs reais e `KIWIFY_WEBHOOK_TOKEN`);
   - Compra/reembolso real (não executado por regra obrigatória).
 
 ---

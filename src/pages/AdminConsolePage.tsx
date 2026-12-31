@@ -394,7 +394,7 @@ export function AdminConsolePage() {
               >
                 <option value="app_central_split_pro">Plano Completo (App Central Split Pro)</option>
                 <option value="ferramentas_tecnico_moderno">Order Bump (Ferramentas do Técnico Moderno)</option>
-                <option value="diagnostico_pdf_5_0">Plano Básico (Diagnóstico 5.0 PDF)</option>
+                <option value="instala_split_pro">Plano Básico (Instala Split Pro PDF)</option>
               </select>
               <select
                 aria-label="Ação"

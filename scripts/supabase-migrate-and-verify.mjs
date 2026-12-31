@@ -38,7 +38,22 @@ async function runSql(query) {
   return text ? JSON.parse(text) : [];
 }
 
+const [{ has_v2: hasV2, has_v3: hasV3 }] = await runSql(`
+  select
+    to_regclass('public.profiles') is not null as has_v2,
+    to_regclass('public.products') is not null as has_v3;
+`);
+console.log(`Estado atual em ${EXPECTED_REF}: has_v2=${hasV2}, has_v3=${hasV3}`);
+
 for (const file of MIGRATIONS) {
+  if (file.includes('init_split_pro_v2') && hasV2) {
+    console.log(`Pulando ${file} (schema v2 já existente).`);
+    continue;
+  }
+  if (file.includes('central_split_pro_v3') && hasV3) {
+    console.log(`Pulando ${file} (schema v3 já existente).`);
+    continue;
+  }
   console.log(`Aplicando migration: ${file}...`);
   const sql = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
   await runSql(sql);

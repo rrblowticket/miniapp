@@ -15,9 +15,9 @@ As 6 abas disponíveis são:
 ## 2. Gestão de Compradores, Produtos e Licenças (somente `admin`)
 
 - **Chaves de licença suportadas:**
-  - `diagnostico_pdf_5_0` (Plano Básico — Diagnóstico Split Pro 5.0 em PDF);
-  - `app_central_split_pro` (Plano Completo — App Central Split Pro + módulos de orçamento e organização);
-  - `ferramentas_tecnico_moderno` (Order Bump — licença independente).
+  - `instala_split_pro` (Plano Básico — Instala Split Pro em PDF);
+  - `app_central_split_pro` (Plano Completo — Instala Split Pro + Diagnóstico 5.0 + App Central Split Pro);
+  - `ferramentas_tecnico_moderno` (Order Bump — Ferramentas do Técnico Moderno, licença independente).
 - **Concessão manual:** informe o e-mail exato do cliente, selecione a chave de licença desejada e preencha uma justificativa obrigatória (mínimo de 10 caracteres). Registra `source = 'manual_admin'` e evento `admin_manual_grant` em `audit_logs`.
 - **Revogação manual:** revoga os entitlements ativos da licença selecionada para aquele e-mail com justificativa obrigatória, preservando histórico para auditoria.
 - **Segregação de funções (SoD):** o endpoint `/api/admin/access` aceita **exclusivamente** usuários com papel `admin`.

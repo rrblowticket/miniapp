@@ -21,14 +21,31 @@ export function isValidSupabaseSecretKey(key: string | undefined): boolean {
   return trimmed.startsWith(SECRET_KEY_PREFIX) && trimmed.length > SECRET_KEY_PREFIX.length;
 }
 
+export function createApiKeyOnlyFetch(apiKey: string, baseFetch: typeof fetch = fetch): typeof fetch {
+  const expectedBearer = `Bearer ${apiKey}`;
+  return async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined)
+    );
+    headers.set('apikey', apiKey);
+    const auth = headers.get('Authorization');
+    if (auth && auth.trim() === expectedBearer) {
+      headers.delete('Authorization');
+    }
+    return baseFetch(input, { ...init, headers });
+  };
+}
+
 export function createSupabaseServiceClient(): SupabaseClient | null {
   const url = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL)?.trim();
   const secretKey = process.env.SUPABASE_SECRET_KEY;
   if (!url || !url.startsWith('https://') || !isValidSupabaseSecretKey(secretKey)) {
     return null;
   }
-  return createClient(url, String(secretKey).trim(), {
+  const trimmedSecret = String(secretKey).trim();
+  return createClient(url, trimmedSecret, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: createApiKeyOnlyFetch(trimmedSecret) },
   });
 }
 

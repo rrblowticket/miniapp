@@ -24,15 +24,15 @@ create policy "profiles_update_admin_only" on public.profiles
 
 -- 3. Atualiza catálogo comercial oficial (sem IDs fictícios da Kiwify!)
 update public.products
-set name = 'Plano Básico — Diagnóstico Split Pro 5.0 (PDF)',
+set name = 'Plano Básico — Instala Split Pro (PDF)',
     plan_type = 'basic_pdf',
     grants_app_access = false,
-    entitlement_key = 'diagnostico_pdf_5_0',
+    entitlement_key = 'instala_split_pro',
     updated_at = now()
 where slug = 'plano_basico_pdf';
 
 update public.products
-set name = 'Plano Completo — Diagnóstico Split Pro 5.0 + Instala Split Pro + App Central Split Pro',
+set name = 'Plano Completo — Instala Split Pro + Diagnóstico 5.0 + App Central Split Pro',
     plan_type = 'complete_app',
     grants_app_access = true,
     entitlement_key = 'app_central_split_pro',

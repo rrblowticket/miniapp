@@ -18,11 +18,11 @@ Os IDs reais ainda **não foram fornecidos** e não foram inventados. Configure-
 
 | Variável de ambiente | Finalidade | Libera App? |
 | --- | --- | --- |
-| `KIWIFY_COMPLETE_PRODUCT_IDS` | ID(s) do Plano Completo | **Sim** (`app_central_split_pro`) |
+| `KIWIFY_COMPLETE_PRODUCT_IDS` | ID(s) do Plano Completo (Instala + Diagnóstico 5.0 + App) | **Sim** (`app_central_split_pro`) |
 | `KIWIFY_COMPLETE_OFFER_IDS` | ID(s) de oferta do Plano Completo | **Sim** (`app_central_split_pro`) |
-| `KIWIFY_BASIC_PRODUCT_IDS` | ID(s) do Plano Básico (PDF) | **Não** (`guia_pdf_basico`) |
-| `KIWIFY_BASIC_OFFER_IDS` | ID(s) de oferta do Plano Básico | **Não** (`guia_pdf_basico`) |
-| `KIWIFY_ORDER_BUMP_PRODUCT_IDS` | ID(s) de order bumps futuros | **Não** |
+| `KIWIFY_BASIC_PRODUCT_IDS` | ID(s) do Plano Básico (Instala Split Pro PDF) | **Não** (`instala_split_pro`) |
+| `KIWIFY_BASIC_OFFER_IDS` | ID(s) de oferta do Plano Básico | **Não** (`instala_split_pro`) |
+| `KIWIFY_ORDER_BUMP_PRODUCT_IDS` | ID(s) do Order Bump (Ferramentas do Técnico Moderno) | **Não** (`ferramentas_tecnico_moderno`) |
 
 ## 3. Eventos a Ativar no Painel Kiwify
 

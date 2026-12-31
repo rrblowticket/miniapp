@@ -56,16 +56,16 @@ export function buildEnvProductMappings(env: NodeJS.ProcessEnv = process.env): P
   return [
     {
       slug: 'plano_basico_pdf',
-      name: 'Plano Básico — Diagnóstico Split Pro 5.0 (PDF)',
+      name: 'Plano Básico — Instala Split Pro (PDF)',
       planType: 'basic_pdf',
       grantsAppAccess: false,
-      entitlementKey: 'diagnostico_pdf_5_0',
+      entitlementKey: 'instala_split_pro',
       kiwifyProductIds: parseEnvIdList(env.KIWIFY_BASIC_PRODUCT_IDS),
       kiwifyOfferIds: parseEnvIdList(env.KIWIFY_BASIC_OFFER_IDS),
     },
     {
       slug: 'plano_completo_central_split_pro',
-      name: 'Plano Completo — Diagnóstico Split Pro 5.0 + Instala Split Pro + App Central Split Pro',
+      name: 'Plano Completo — Instala Split Pro + Diagnóstico 5.0 + App Central Split Pro',
       planType: 'complete_app',
       grantsAppAccess: true,
       entitlementKey: 'app_central_split_pro',
