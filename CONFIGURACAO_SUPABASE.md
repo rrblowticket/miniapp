@@ -16,10 +16,12 @@
 2. `supabase/migrations/20261230_central_split_pro_v3.sql`
 3. `supabase/migrations/20261231_homologation_v3_1.sql` *(corrige constraint `entitlements.status` para `'revoked'`, endurece `profiles_update_admin_only`, atualiza matriz comercial, impõe SoD na aprovação técnica e realiza o seed seguro dos 6 fabricantes + `'norma'`, 24 referências e 8 registros de instalação sem dados técnicos inventados)*
 
-## Execução Automatizada (quando as credenciais forem fornecidas com segurança)
+## Execução Automatizada
+
+> **Status das migrations:** `v2`, `v3` e `v3.1` já foram **aplicadas e verificadas ao vivo** em `qlowgmipqqtanbmddaaw` via `POST /v1/projects/qlowgmipqqtanbmddaaw/database/migrations` (23 tabelas com `rowsecurity: true`, 33 políticas RLS). O script abaixo permanece idempotente para futuras auditorias.
 
 ```bash
-# 1. Aplicar e auditar migrations + RLS exclusivamente em qlowgmipqqtanbmddaaw
+# 1. Aplicar/auditar migrations + RLS exclusivamente em qlowgmipqqtanbmddaaw (endpoint /database/migrations)
 SUPABASE_ACCESS_TOKEN=... node scripts/supabase-migrate-and-verify.mjs
 
 # 2. Provisionar SOMENTE as 7 contas sintéticas (@splitpro-homolog.local) e validar RLS ao vivo

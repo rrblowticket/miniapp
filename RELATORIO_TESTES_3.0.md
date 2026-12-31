@@ -70,14 +70,15 @@
 ## 3. Diagnóstico ao Vivo no Supabase e O Que Ainda Aguarda Execução
 
 - **Validado localmente com fixtures isoladas (`server/__tests__/helpers/inMemoryCommerceRepository.ts`):** webhook Kiwify (11 cenários), matriz dos 7 perfis, regras de SoD, auditoria do painel administrativo e revisão técnica.
-- **Diagnóstico real executado em `qlowgmipqqtanbmddaaw` (`central-split-pro`, `sa-east-1`, `ACTIVE_HEALTHY`, Postgres `17.12.0.012`):**
-  - `GET /v1/projects/qlowgmipqqtanbmddaaw` → HTTP `200`.
-  - `GET /v1/projects/qlowgmipqqtanbmddaaw/database/migrations` → HTTP `200 []`.
-  - `public` possui atualmente `0` tabelas (`has_v2=false`, `has_v3=false`).
-  - **Bloqueio real identificado:** `POST /v1/projects/qlowgmipqqtanbmddaaw/database/query` autenticou com `current_user = "supabase_read_only_user"` (mesmo com `read_only: false`), retornando `HTTP 400 / ERROR 25006: cannot execute CREATE EXTENSION in a read-only transaction`. O PAT configurado não possui permissão de escrita em banco.
-- **Aguardando credenciais / ação externa para concluir ao vivo:**
-  - Execução das migrations `v2`, `v3` e `v3.1` (PAT com permissão Read/Write em `qlowgmipqqtanbmddaaw` ou execução manual no SQL Editor);
-  - Criação das 7 contas exclusivamente sintéticas (`@splitpro-homolog.local`) e validação real de RLS, bloqueio de autoelevação com reconsulta, SoD, isolamento cruzado e concessão/revogação ao vivo (`scripts/seed-homologation-users.mjs`; aguarda `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`);
+- **Migrações aplicadas e auditadas ao vivo em `qlowgmipqqtanbmddaaw` (`central-split-pro`, `sa-east-1`, `ACTIVE_HEALTHY`, Postgres `17.12.0.012`) via `POST /v1/projects/qlowgmipqqtanbmddaaw/database/migrations`:**
+  - `20261231133626` — `20261228_init_split_pro_v2` ✅
+  - `20261231133628` — `20261230_central_split_pro_v3` ✅
+  - `20261231133631` — `20261231_homologation_v3_1` ✅
+  - **23 tabelas em `public`**, todas com `rowsecurity: true` (**33 políticas RLS** no total).
+  - **Produtos alinhados (`kiwify_product_id = null`):** `plano_basico_pdf` (`instala_split_pro`, `grants_app_access: false`), `plano_completo_central_split_pro` (`app_central_split_pro`, `grants_app_access: true`), `order_bump_ferramentas` (`ferramentas_tecnico_moderno`, `grants_app_access: false`) e `order_bump_kit_atendimento` (`active: false`).
+  - **Seeds verificados:** `manufacturers: 7`, `official_references: 24`, `technical_references: 8` (`approved: 0`, `with_specs: 0`).
+- **Aguardando credenciais / ação externa para concluir os testes de runtime ao vivo:**
+  - Teste do proxy `http_secret` pelo header `apikey`, criação das 7 contas exclusivamente sintéticas (`@splitpro-homolog.local`) e validação real de RLS, bloqueio de autoelevação com reconsulta, SoD, isolamento cruzado e concessão/revogação ao vivo (`scripts/seed-homologation-users.mjs`; aguarda `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`);
   - Configuração manual das 4 variáveis no painel da Vercel (Target `Preview`, branch `feat/central-split-pro-3.0`);
   - Geração do Shareable Link de 24h na Vercel (`scripts/configure-vercel-preview.mjs`; aguarda `VERCEL_TOKEN`);
   - Recebimento real de webhook enviado pelo painel da Kiwify (aguarda IDs reais e `KIWIFY_WEBHOOK_TOKEN`);
