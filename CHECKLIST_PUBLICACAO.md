@@ -5,7 +5,7 @@
 
 ## Bloqueios Obrigatórios Antes de Publicar / Vender
 
-- [ ] **Supabase configurado:** projeto criado, migrations v2 e v3 aplicadas, confirmação de e-mail ativada, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` definidas na Vercel.
+- [ ] **Supabase configurado:** projeto criado, migrations v2/v3/v3.1 aplicadas, confirmação de e-mail ativada, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`), `SUPABASE_URL` e `SUPABASE_SECRET_KEY` (`sb_secret_...`) definidas na Vercel.
 - [ ] **Kiwify configurada:** produtos/ofertas reais criados, IDs preenchidos em `KIWIFY_COMPLETE_PRODUCT_IDS`, `KIWIFY_COMPLETE_OFFER_IDS`, `KIWIFY_BASIC_PRODUCT_IDS` e `KIWIFY_WEBHOOK_TOKEN` longa e aleatória definida na Vercel.
 - [ ] **Webhook validado na Kiwify:** botão "Testar Webhook" retornando `200 OK` e gravando em `public.webhook_events`.
 - [ ] **Revisão técnica humana:** aprovação real por especialista autenticado (CREA/CFT) dos itens pendentes em `PENDENCIAS_REVISAO_TECNICA.md`.

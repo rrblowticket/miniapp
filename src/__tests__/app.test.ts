@@ -10,6 +10,7 @@ import {
   canAccessAdminPanel,
   canApproveForPublication,
   getSafeSessionSummary,
+  isValidSupabasePublishableKey,
 } from '../services/supabase';
 import {
   calculateBudgetTotal,
@@ -147,5 +148,15 @@ describe('Central Split Pro 3.0 — Segurança, RBAC, Flags e Integridade', () =
     expect(ok).not.toBeNull();
     expect(ok?.favorites).toEqual(['diag-nao-gela-triagem']);
     expect(ok?.theme).toBe('light');
+  });
+
+  it('aceita somente chaves sb_publishable_ no frontend e rejeita sb_secret_ ou JWT legado', () => {
+    expect(isValidSupabasePublishableKey('sb_publishable_testkey1234567890')).toBe(true);
+    expect(isValidSupabasePublishableKey('  sb_publishable_testkey1234567890  ')).toBe(true);
+    expect(isValidSupabasePublishableKey('sb_secret_testkey1234567890')).toBe(false);
+    expect(isValidSupabasePublishableKey('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc.def')).toBe(false);
+    expect(isValidSupabasePublishableKey('sb_publishable_')).toBe(false);
+    expect(isValidSupabasePublishableKey('')).toBe(false);
+    expect(isValidSupabasePublishableKey(undefined)).toBe(false);
   });
 });

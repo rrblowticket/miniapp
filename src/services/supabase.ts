@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * Adaptador Supabase Auth no frontend (usa SOMENTE chaves públicas VITE_*).
- * Nunca expõe service_role_key nem tokens Kiwify no navegador.
+ * Adaptador Supabase Auth no frontend (usa SOMENTE chave pública VITE_SUPABASE_PUBLISHABLE_KEY).
+ * Aceita exclusivamente chaves no formato novo `sb_publishable_...` (rejeita `sb_secret_...` e JWTs legados `eyJ...`).
+ * Nunca expõe SUPABASE_SECRET_KEY (`sb_secret_...`) nem tokens Kiwify no navegador.
  * Permanece rigorosamente fail-closed quando não configurado.
  */
 
@@ -33,10 +34,18 @@ export interface AuthSessionSummary {
   role: UserRole;
 }
 
+const PUBLISHABLE_KEY_PREFIX = 'sb_publishable_';
+
+export function isValidSupabasePublishableKey(key: string | undefined): boolean {
+  if (!key) return false;
+  const trimmed = key.trim();
+  return trimmed.startsWith(PUBLISHABLE_KEY_PREFIX) && trimmed.length > PUBLISHABLE_KEY_PREFIX.length;
+}
+
 export function isSupabaseConfigured(): boolean {
-  const url = import.meta.env?.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY;
-  return Boolean(url && anonKey && url.startsWith('https://'));
+  const url = import.meta.env?.VITE_SUPABASE_URL?.trim();
+  const publishableKey = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY;
+  return Boolean(url && url.startsWith('https://') && isValidSupabasePublishableKey(publishableKey));
 }
 
 let cachedClient: SupabaseClient | null = null;
@@ -45,8 +54,8 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
   if (!cachedClient) {
     cachedClient = createClient(
-      String(import.meta.env.VITE_SUPABASE_URL),
-      String(import.meta.env.VITE_SUPABASE_ANON_KEY),
+      String(import.meta.env.VITE_SUPABASE_URL).trim(),
+      String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY).trim(),
       {
         auth: {
           persistSession: true,

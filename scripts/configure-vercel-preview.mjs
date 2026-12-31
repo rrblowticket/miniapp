@@ -2,8 +2,12 @@ const VERCEL_TOKEN = (process.env.VERCEL_TOKEN ?? '').trim();
 const PROJECT_NAME = 'miniapp';
 const PREVIEW_BRANCH = 'feat/central-split-pro-3.0';
 const SUPABASE_URL = 'https://qlowgmipqqtanbmddaaw.supabase.co';
-const SUPABASE_ANON_KEY = (process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
-const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+const SUPABASE_PUBLISHABLE_KEY = (
+  process.env.SUPABASE_PUBLISHABLE_KEY ??
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  ''
+).trim();
+const SUPABASE_SECRET_KEY = (process.env.SUPABASE_SECRET_KEY ?? '').trim();
 
 if (!VERCEL_TOKEN) {
   console.error('BLOQUEIO: defina VERCEL_TOKEN no ambiente.');
@@ -23,12 +27,27 @@ async function vercelFetch(url, opts = {}) {
 }
 
 // 1. Atualiza SOMENTE variáveis de ambiente do Preview da branch feat/central-split-pro-3.0
-if (SUPABASE_ANON_KEY && SUPABASE_SERVICE_ROLE_KEY) {
+if (SUPABASE_PUBLISHABLE_KEY || SUPABASE_SECRET_KEY) {
+  if (!SUPABASE_PUBLISHABLE_KEY || !SUPABASE_SECRET_KEY) {
+    console.error(
+      'BLOQUEIO: informe ambas SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) e SUPABASE_SECRET_KEY (sb_secret_...).'
+    );
+    process.exit(1);
+  }
+  if (!SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')) {
+    console.error('BLOQUEIO: SUPABASE_PUBLISHABLE_KEY deve iniciar com sb_publishable_.');
+    process.exit(1);
+  }
+  if (!SUPABASE_SECRET_KEY.startsWith('sb_secret_')) {
+    console.error('BLOQUEIO: SUPABASE_SECRET_KEY deve iniciar com sb_secret_.');
+    process.exit(1);
+  }
+
   const vars = [
     { key: 'VITE_SUPABASE_URL', value: SUPABASE_URL, type: 'plain' },
-    { key: 'VITE_SUPABASE_ANON_KEY', value: SUPABASE_ANON_KEY, type: 'encrypted' },
+    { key: 'VITE_SUPABASE_PUBLISHABLE_KEY', value: SUPABASE_PUBLISHABLE_KEY, type: 'encrypted' },
     { key: 'SUPABASE_URL', value: SUPABASE_URL, type: 'plain' },
-    { key: 'SUPABASE_SERVICE_ROLE_KEY', value: SUPABASE_SERVICE_ROLE_KEY, type: 'encrypted' },
+    { key: 'SUPABASE_SECRET_KEY', value: SUPABASE_SECRET_KEY, type: 'encrypted' },
   ];
 
   for (const v of vars) {

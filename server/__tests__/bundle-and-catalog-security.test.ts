@@ -29,6 +29,7 @@ describe('Fase 07 & 09 — Isolamento Físico do Catálogo e Segurança do Bundl
     const pendingIds = getAllPendingCatalogItems().map((item) => item.entityId);
 
     const forbiddenTokens = [
+      'SUPABASE_SECRET_KEY',
       'SUPABASE_SERVICE_ROLE_KEY',
       'SUPABASE_ACCESS_TOKEN',
       'KIWIFY_WEBHOOK_TOKEN',
@@ -39,6 +40,10 @@ describe('Fase 07 & 09 — Isolamento Físico do Catálogo e Segurança do Bundl
       ...pendingIds,
     ];
 
+    // Qualquer chave secreta real (sb_secret_<valor>) no bundle falha imediatamente;
+    // o prefixo literal isolado `startsWith("sb_secret_")` vem do próprio SDK @supabase/supabase-js.
+    const realSecretKeyPattern = /sb_secret_[A-Za-z0-9_-]{8,}/;
+
     for (const file of jsFiles) {
       const content = fs.readFileSync(path.join(assetsDir, file), 'utf8');
       for (const token of forbiddenTokens) {
@@ -46,6 +51,10 @@ describe('Fase 07 & 09 — Isolamento Físico do Catálogo e Segurança do Bundl
           token
         );
       }
+      expect(
+        content,
+        `Chave secreta real (sb_secret_<valor>) encontrada em dist/assets/${file}`
+      ).not.toMatch(realSecretKeyPattern);
     }
   });
 });

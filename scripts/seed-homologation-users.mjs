@@ -5,19 +5,37 @@ import { createClient } from '@supabase/supabase-js';
 
 const EXPECTED_URL = 'https://qlowgmipqqtanbmddaaw.supabase.co';
 const supabaseUrl = (process.env.SUPABASE_URL ?? EXPECTED_URL).trim();
-const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
-const anonKey = (process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+const secretKey = (process.env.SUPABASE_SECRET_KEY ?? '').trim();
+const publishableKey = (
+  process.env.SUPABASE_PUBLISHABLE_KEY ??
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  ''
+).trim();
 
 if (supabaseUrl !== EXPECTED_URL) {
   console.error(`BLOQUEIO DE SEGURANÇA: URL "${supabaseUrl}" diferente de "${EXPECTED_URL}".`);
   process.exit(1);
 }
-if (!serviceRoleKey || !anonKey) {
-  console.error('BLOQUEIO: defina SUPABASE_SERVICE_ROLE_KEY e SUPABASE_ANON_KEY no ambiente.');
+if (!secretKey || !publishableKey) {
+  console.error(
+    'BLOQUEIO: defina SUPABASE_SECRET_KEY (sb_secret_...) e SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) no ambiente.'
+  );
+  process.exit(1);
+}
+if (!secretKey.startsWith('sb_secret_') || secretKey.length <= 'sb_secret_'.length) {
+  console.error(
+    'BLOQUEIO: SUPABASE_SECRET_KEY inválida. Use uma nova chave secreta no formato sb_secret_... (não use legacy eyJ... nem sb_publishable_...).'
+  );
+  process.exit(1);
+}
+if (!publishableKey.startsWith('sb_publishable_') || publishableKey.length <= 'sb_publishable_'.length) {
+  console.error(
+    'BLOQUEIO: SUPABASE_PUBLISHABLE_KEY inválida. Use uma nova chave pública no formato sb_publishable_... (não use legacy eyJ... nem sb_secret_...).'
+  );
   process.exit(1);
 }
 
-const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+const adminClient = createClient(supabaseUrl, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -141,7 +159,7 @@ console.log(`7 contas de homologação configuradas. Credenciais salvas fora do 
 
 // Verificação real de RLS com JWT de cliente sem licença vs cliente completo
 const signIn = async (email, password) => {
-  const c = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } });
+  const c = createClient(supabaseUrl, publishableKey, { auth: { persistSession: false } });
   const { data, error } = await c.auth.signInWithPassword({ email, password });
   if (error || !data.session) throw new Error(`Login falhou para ${email}: ${error?.message}`);
   return c;

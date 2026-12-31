@@ -6,7 +6,7 @@ A Central Split Pro 3.0 evolui o aplicativo web progressivo (PWA) React 19 + Typ
 
 - **Frontend (`src/`):** SPA mobile-first com navegação inferior de 5 abas (`Início`, `Consultas`, `Calcular`, `Serviços`, `Perfil`) e dashboard inicial com os 8 módulos principais.
 - **Camada de Autenticação e Autorização (`src/context/AuthAccessContext.tsx`):** opera em modo **fail-closed**. Nenhum acesso pago é liberado apenas por `localStorage` ou cadastro de e-mail.
-- **Backend Serverless (`api/` + `server/`):** funções Vercel Serverless isoladas fora de `src/`, garantindo que `SUPABASE_SERVICE_ROLE_KEY` e `KIWIFY_WEBHOOK_TOKEN` nunca entrem no bundle público (`dist/`).
+- **Backend Serverless (`api/` + `server/`):** funções Vercel Serverless isoladas fora de `src/`, garantindo que `SUPABASE_SECRET_KEY` (`sb_secret_...`) e `KIWIFY_WEBHOOK_TOKEN` nunca entrem no bundle público (`dist/`).
 - **Banco de Dados e RLS (`supabase/migrations/`):** PostgreSQL com Row Level Security estrita por `user_id` e verificação de entitlement ativo.
 
 ## 2. Mapa de Rotas e Navegação

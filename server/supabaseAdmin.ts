@@ -13,13 +13,21 @@ import type {
   WebhookEventRecord,
 } from './types';
 
+const SECRET_KEY_PREFIX = 'sb_secret_';
+
+export function isValidSupabaseSecretKey(key: string | undefined): boolean {
+  if (!key) return false;
+  const trimmed = key.trim();
+  return trimmed.startsWith(SECRET_KEY_PREFIX) && trimmed.length > SECRET_KEY_PREFIX.length;
+}
+
 export function createSupabaseServiceClient(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey || !url.startsWith('https://')) {
+  const url = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL)?.trim();
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !url.startsWith('https://') || !isValidSupabaseSecretKey(secretKey)) {
     return null;
   }
-  return createClient(url, serviceKey, {
+  return createClient(url, String(secretKey).trim(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -33,6 +41,15 @@ export async function verifyBearerUser(
   }
   const token = authorizationHeader.slice('Bearer '.length).trim();
   if (!token) return null;
+
+  // Novas chaves API (sb_publishable_... / sb_secret_...) não são JWTs e nunca devem ser aceitas em Authorization: Bearer.
+  if (
+    token.startsWith('sb_publishable_') ||
+    token.startsWith('sb_secret_') ||
+    token.split('.').length !== 3
+  ) {
+    return null;
+  }
 
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user || !data.user.email) {

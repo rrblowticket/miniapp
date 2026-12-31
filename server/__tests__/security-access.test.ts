@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   APP_ENTITLEMENT_KEY,
   BASIC_PDF_ENTITLEMENT_KEY,
@@ -8,6 +8,11 @@ import {
   ORDER_BUMP_ENTITLEMENT_KEY,
 } from '../accessService';
 import { checkRateLimit, resetRateLimitsForTests } from '../rateLimit';
+import {
+  createSupabaseServiceClient,
+  isValidSupabaseSecretKey,
+  verifyBearerUser,
+} from '../supabaseAdmin';
 import { InMemoryCommerceRepository } from './helpers/inMemoryCommerceRepository';
 
 describe('Fase 08 & 09 — Matriz de 7 Perfis, SoD, Rate Limit e Auditoria', () => {
@@ -160,5 +165,61 @@ describe('Fase 08 & 09 — Matriz de 7 Perfis, SoD, Rate Limit e Auditoria', () 
     expect(checkRateLimit('ip-test', 2, 10_000, 1000).allowed).toBe(true);
     expect(checkRateLimit('ip-test', 2, 10_000, 2000).allowed).toBe(true);
     expect(checkRateLimit('ip-test', 2, 10_000, 3000).allowed).toBe(false);
+  });
+
+  it('aceita somente chaves sb_secret_ no backend e rejeita chaves legadas ou publishable', () => {
+    expect(isValidSupabaseSecretKey('sb_secret_testkey1234567890')).toBe(true);
+    expect(isValidSupabaseSecretKey('  sb_secret_testkey1234567890  ')).toBe(true);
+    expect(isValidSupabaseSecretKey('sb_publishable_testkey1234567890')).toBe(false);
+    expect(isValidSupabaseSecretKey('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc.def')).toBe(false);
+    expect(isValidSupabaseSecretKey('sb_secret_')).toBe(false);
+    expect(isValidSupabaseSecretKey('')).toBe(false);
+    expect(isValidSupabaseSecretKey(undefined)).toBe(false);
+
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevSecret = process.env.SUPABASE_SECRET_KEY;
+    try {
+      process.env.SUPABASE_URL = 'https://qlowgmipqqtanbmddaaw.supabase.co';
+
+      delete process.env.SUPABASE_SECRET_KEY;
+      expect(createSupabaseServiceClient()).toBeNull();
+
+      process.env.SUPABASE_SECRET_KEY = 'sb_publishable_wrongkey1234567890';
+      expect(createSupabaseServiceClient()).toBeNull();
+
+      process.env.SUPABASE_SECRET_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.legacy.sig';
+      expect(createSupabaseServiceClient()).toBeNull();
+
+      process.env.SUPABASE_SECRET_KEY = 'sb_secret_testkey1234567890';
+      expect(createSupabaseServiceClient()).not.toBeNull();
+    } finally {
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+      if (prevSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
+      else process.env.SUPABASE_SECRET_KEY = prevSecret;
+    }
+  });
+
+  it('verifyBearerUser rejeita chaves API sb_publishable_/sb_secret_ e tokens malformados sem chamar auth.getUser', async () => {
+    const getUser = vi.fn();
+    const fakeClient = { auth: { getUser } } as unknown as Parameters<typeof verifyBearerUser>[0];
+
+    expect(await verifyBearerUser(fakeClient, 'Bearer sb_publishable_abc123')).toBeNull();
+    expect(await verifyBearerUser(fakeClient, 'Bearer sb_secret_abc123')).toBeNull();
+    expect(await verifyBearerUser(fakeClient, 'Bearer not-a-jwt')).toBeNull();
+    expect(await verifyBearerUser(fakeClient, 'Bearer two.parts')).toBeNull();
+    expect(getUser).not.toHaveBeenCalled();
+
+    getUser.mockResolvedValueOnce({
+      data: { user: { id: 'u-1', email: 'User@Test.com', email_confirmed_at: '2026-12-31T00:00:00Z' } },
+      error: null,
+    });
+    const verified = await verifyBearerUser(fakeClient, 'Bearer header.payload.signature');
+    expect(getUser).toHaveBeenCalledWith('header.payload.signature');
+    expect(verified).toEqual({
+      id: 'u-1',
+      email: 'user@test.com',
+      emailVerified: true,
+    });
   });
 });
