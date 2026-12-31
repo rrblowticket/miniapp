@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INSTALLATION_RECORDS, UNAVAILABLE_SPEC_MESSAGE } from '../data/installations';
+import { APPROVED_INSTALLATION_RECORDS, UNAVAILABLE_SPEC_MESSAGE } from '../data/installations';
 import type { InstallationRecord } from '../types/installation';
 import {
   buildMaterialListPrintableHtml,
@@ -16,6 +16,26 @@ import {
   formatQuotationClipboard,
   updateQuotationStatus,
 } from '../utils/quotation';
+
+const SAMPLE_UNAPPROVED_FIXTURE: InstallationRecord = {
+  id: 'inst-fixture-unapproved',
+  fabricanteId: 'lg',
+  fabricanteNome: 'LG',
+  linha: 'Fixture Não Aprovada',
+  modeloEvaporadora: 'EV-FIXTURE',
+  modeloCondensadora: 'CD-FIXTURE',
+  capacidadeBtu: 12000,
+  tensaoNominal: '220V',
+  tecnologia: 'Inverter',
+  fluidoRefrigerante: 'Confirmar etiqueta',
+  specs: null,
+  referenciaId: 'ref-lg-manuais-sistema',
+  manualUrl: 'https://www.lg.com/br/suporte/manuais-sistema/',
+  edicaoManual: 'Portal ativo',
+  paginaReferencia: 'Seção Instalação',
+  dataConsulta: '2026-12-30',
+  statusRevisao: 'Pendente de revisão',
+};
 
 describe('Fase 04 — Lista de Materiais', () => {
   it('calcula subtotais por categoria, estoque disponível e total a comprar em centavos', () => {
@@ -63,9 +83,9 @@ describe('Fase 04 — Lista de Materiais', () => {
     expect(summary.itensDisponiveis).toBe(1);
   });
 
-  it('bloqueia importação automática de especificação não aprovada', () => {
-    const unapproved = INSTALLATION_RECORDS[0];
-    const res = importMaterialsFromApprovedSpec(unapproved, 5);
+  it('bloqueia importação automática de especificação não aprovada e não empacota pendentes no frontend', () => {
+    expect(APPROVED_INSTALLATION_RECORDS).toEqual([]);
+    const res = importMaterialsFromApprovedSpec(SAMPLE_UNAPPROVED_FIXTURE, 5);
     expect(res.allowed).toBe(false);
     if (!res.allowed) {
       expect(res.message).toBe(UNAVAILABLE_SPEC_MESSAGE);
@@ -74,8 +94,8 @@ describe('Fase 04 — Lista de Materiais', () => {
 
   it('importa materiais apenas quando fixture está formalmente aprovada por especialista', () => {
     const approvedFixture: InstallationRecord = {
-      ...INSTALLATION_RECORDS[0],
-      statusRevisao: 'Aprovado por especialista',
+      ...SAMPLE_UNAPPROVED_FIXTURE,
+      statusRevisao: 'Aprovado',
       revisadoPor: 'Eng. Fixture Teste',
       dataAprovacao: '2026-12-30',
       specs: {
@@ -130,13 +150,12 @@ describe('Fase 04 — Lista de Materiais', () => {
 
 describe('Fase 05 — Calculadora de Precificação', () => {
   it('aplica exatamente a fórmula Custos / (1 - margem - taxas) e diferencia markup', () => {
-    // Custos = 600, margem = 20%, taxa = 5%, tributos = 5% -> denom = 0.70
     const res = calculateServicePricing({
       maoDeObra: 300,
       materiais: 200,
       consumiveis: 50,
       deslocamento: 50,
-      tempoEstimadoHoras: 4, // não soma ao custo!
+      tempoEstimadoHoras: 4,
       ajudante: 0,
       custosIndiretos: 0,
       despesasAdicionais: 0,
@@ -152,7 +171,6 @@ describe('Fase 05 — Calculadora de Precificação', () => {
       expect(res.precoCalculado).toBe(857.14);
       expect(res.precoFinal).toBe(857.14);
       expect(res.margemSobreVendaPct).toBeCloseTo(20, 1);
-      // Markup sobre custo = (857.14 - 600) / 600 = 42.86% (diferente de 20%!)
       expect(res.acrescimoSobreCustoPct).toBeCloseTo(42.86, 1);
       expect(res.retornoPorHoraEstimado).toBeGreaterThan(40);
     }

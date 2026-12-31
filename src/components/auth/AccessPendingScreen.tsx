@@ -15,9 +15,9 @@ export function AccessPendingScreen({ basicPlanOnly }: { basicPlanOnly?: boolean
         </h1>
         <p className="text-xs text-secondary-theme leading-relaxed">
           {basicPlanOnly
-            ? 'Identificamos que sua conta possui acesso ao Guia Visual em PDF na área de membros da Kiwify. O aplicativo Central Split Pro está disponível no Plano Completo.'
+            ? 'Identificamos sua licença do Plano Básico — Diagnóstico Split Pro 5.0 em PDF. Este plano não inclui acesso aos módulos exclusivos do aplicativo Central Split Pro (disponíveis no Plano Completo).'
             : reason ??
-              'O simples cadastro de um e-mail não libera as funcionalidades pagas. Aguardamos a confirmação de uma compra aprovada do Plano Completo vinculada ao seu e-mail.'}
+              'O simples cadastro de um e-mail não libera as funcionalidades pagas. Aguardamos a confirmação de uma licença ativa vinculada ao seu e-mail.'}
         </p>
         {email && (
           <p className="rounded-xl border border-theme px-3 py-2 text-xs font-mono text-primary-theme">

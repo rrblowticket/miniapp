@@ -168,7 +168,7 @@ export type AppRoute =
   | 'perfil'
   | 'configuracoes'
   | 'admin'
-  | 'revisao';
+  | 'order-bump';
 
 export type ThemeMode = 'dark' | 'light';
 export type FontScale = 'normal' | 'large';

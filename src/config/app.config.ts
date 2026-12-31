@@ -171,7 +171,7 @@ export const APP_CONFIG = {
       shortLabel: 'Calcular',
       icon: 'calculator',
       showInMobileBottom: true,
-      matchesRoutes: ['calcular', 'materiais', 'precificacao', 'ferramentas'],
+      matchesRoutes: ['calcular', 'materiais', 'precificacao', 'ferramentas', 'order-bump'],
     },
     {
       id: 'servicos',
@@ -187,7 +187,7 @@ export const APP_CONFIG = {
       shortLabel: 'Perfil',
       icon: 'user',
       showInMobileBottom: true,
-      matchesRoutes: ['perfil', 'configuracoes', 'admin', 'revisao'],
+      matchesRoutes: ['perfil', 'configuracoes', 'admin'],
     },
   ] satisfies NavItemConfig[],
   categorias: [

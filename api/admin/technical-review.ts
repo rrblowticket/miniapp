@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleTechnicalReviewDecision } from '../../server/accessService';
+import { getAllPendingCatalogItems } from '../../server/data/pendingCatalog';
 import { checkRateLimit } from '../../server/rateLimit';
 import {
   createSupabaseServiceClient,
@@ -64,7 +65,17 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (req.method === 'GET') {
     const reviews = await repo.listTechnicalReviews(100);
-    return sendJson(res, 200, { ok: true, reviews });
+    const pendingItems = getAllPendingCatalogItems().map((item) => {
+      const latest = reviews.find(
+        (r) => r.entityType === item.entityType && r.entityId === item.entityId
+      );
+      return {
+        ...item,
+        statusAtual: latest?.newStatus ?? item.statusInicial,
+        ultimaRevisao: latest ?? null,
+      };
+    });
+    return sendJson(res, 200, { ok: true, pendingItems, reviews });
   }
 
   if (req.method === 'POST') {
@@ -76,11 +87,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const result = await handleTechnicalReviewDecision({
       repo,
       actorId: user.id,
+      actorEmail: user.email,
       actorRole,
       entityType,
       entityId: String(body.entityId ?? ''),
       previousStatus: body.previousStatus ? String(body.previousStatus) : undefined,
       newStatus: String(body.newStatus ?? ''),
+      sourceReference: body.sourceReference ? String(body.sourceReference) : undefined,
+      targetModel: body.targetModel ? String(body.targetModel) : undefined,
+      reviewVersion: body.reviewVersion ? String(body.reviewVersion) : undefined,
       justification: String(body.justification ?? ''),
     });
     return sendJson(res, result.statusCode, result.body);

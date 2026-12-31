@@ -6,6 +6,12 @@ export interface KiwifyWebhookEnvConfig {
   webhookTokenPrevious?: string;
 }
 
+export interface KiwifyOrderBumpItem {
+  product_id?: string;
+  product_offer_id?: string;
+  product_name?: string;
+}
+
 export interface KiwifyRawPayload {
   order_id?: string;
   order_status?: string;
@@ -18,6 +24,7 @@ export interface KiwifyRawPayload {
     product_offer_id?: string;
     product_offer_name?: string;
   };
+  order_bumps?: KiwifyOrderBumpItem[];
   Customer?: {
     email?: string;
     full_name?: string;
@@ -37,9 +44,6 @@ export interface KiwifyProcessResult {
   body: Record<string, unknown>;
 }
 
-/**
- * Lê listas de IDs separadas por vírgula do ambiente (sem inventar identificadores).
- */
 function parseEnvIdList(value: string | undefined): string[] {
   if (!value) return [];
   return value
@@ -52,16 +56,16 @@ export function buildEnvProductMappings(env: NodeJS.ProcessEnv = process.env): P
   return [
     {
       slug: 'plano_basico_pdf',
-      name: 'Plano Básico — Guia Visual de Instalação e Materiais (PDF)',
+      name: 'Plano Básico — Diagnóstico Split Pro 5.0 (PDF)',
       planType: 'basic_pdf',
       grantsAppAccess: false,
-      entitlementKey: 'guia_pdf_basico',
+      entitlementKey: 'diagnostico_pdf_5_0',
       kiwifyProductIds: parseEnvIdList(env.KIWIFY_BASIC_PRODUCT_IDS),
       kiwifyOfferIds: parseEnvIdList(env.KIWIFY_BASIC_OFFER_IDS),
     },
     {
       slug: 'plano_completo_central_split_pro',
-      name: 'Plano Completo — Guias Visuais + App Central Split Pro',
+      name: 'Plano Completo — Diagnóstico Split Pro 5.0 + Instala Split Pro + App Central Split Pro',
       planType: 'complete_app',
       grantsAppAccess: true,
       entitlementKey: 'app_central_split_pro',
@@ -70,23 +74,16 @@ export function buildEnvProductMappings(env: NodeJS.ProcessEnv = process.env): P
     },
     {
       slug: 'order_bump_ferramentas',
-      name: 'Guia de Ferramentas do Técnico Moderno',
+      name: 'Order Bump — Ferramentas do Técnico Moderno',
       planType: 'order_bump',
       grantsAppAccess: false,
-      entitlementKey: 'bump_ferramentas_tecnico',
+      entitlementKey: 'ferramentas_tecnico_moderno',
       kiwifyProductIds: parseEnvIdList(env.KIWIFY_ORDER_BUMP_PRODUCT_IDS),
-      kiwifyOfferIds: [],
+      kiwifyOfferIds: parseEnvIdList(env.KIWIFY_ORDER_BUMP_OFFER_IDS),
     },
   ];
 }
 
-/**
- * Validação oficial da assinatura Kiwify:
- * - Parâmetro de query `signature`: HMAC-SHA1 hex minúsculo (40 chars)
- * - Calculado sobre os BYTES CRUS da requisição antes do JSON.parse
- * - Chave: token cadastrado no webhook (aceita token anterior para rotação segura)
- * - Comparação em tempo constante (timingSafeEqual)
- */
 export function verifyKiwifyHmacSha1(
   rawBody: Buffer,
   signatureQuery: string | undefined,
@@ -162,14 +159,6 @@ function mapEventToPurchaseStatus(eventType: string): PurchaseRecord['status'] {
 
 const TERMINAL_REVOKED_STATUSES = new Set<PurchaseRecord['status']>(['refunded', 'chargedback']);
 
-/**
- * Processa evento de webhook Kiwify com:
- * 1. Validação HMAC-SHA1 sobre corpo cru
- * 2. Idempotência por (order_id|subscription_id) + webhook_event_type
- * 3. Proteção contra eventos fora de ordem (reembolso/chargeback antes de aprovação)
- * 4. Revogação isolada por transação (preserva outras compras válidas do comprador)
- * 5. Minimização de PII nos logs
- */
 export async function processKiwifyWebhook(params: {
   rawBody: Buffer;
   signatureQuery: string | undefined;
@@ -224,10 +213,10 @@ export async function processKiwifyWebhook(params: {
     order_status: payload.order_status ?? null,
     product_id: providerProductId,
     offer_id: providerOfferId,
+    order_bumps_count: Array.isArray(payload.order_bumps) ? payload.order_bumps.length : 0,
   };
   const buyerEmailHash = hashEmailForLog(buyerEmail);
 
-  // Eventos informativos que nunca concedem acesso
   if (
     eventType === 'pix_created' ||
     eventType === 'billet_created' ||
@@ -258,9 +247,7 @@ export async function processKiwifyWebhook(params: {
   const existingPurchase = orderId ? await repo.findPurchaseByOrderId(orderId) : null;
   const nowIso = new Date().toISOString();
 
-  // --- REEMBOLSO / CHARGEBACK / CANCELAMENTO DE ASSINATURA ---
-  // Alerta oficial Kiwify: em chargeback, `Subscription.customer_access` NÃO é zerado!
-  // Portanto, revogamos explicitamente pelo evento `chargeback` ou `order_refunded`.
+  // --- REEMBOLSO / CHARGEBACK / CANCELAMENTO ---
   if (
     eventType === 'order_refunded' ||
     eventType === 'chargeback' ||
@@ -332,7 +319,7 @@ export async function processKiwifyWebhook(params: {
     };
   }
 
-  // --- COMPRA APROVADA / RENOVAÇÃO ---
+  // --- COMPRA APROVADA / RENOVAÇÃO (suporta Order Bump independente!) ---
   if (eventType === 'order_approved' || eventType === 'subscription_renewed') {
     if (!buyerEmail || !buyerEmail.includes('@')) {
       return {
@@ -341,7 +328,19 @@ export async function processKiwifyWebhook(params: {
       };
     }
 
-    if (!matchedProduct) {
+    const grantedProducts: ProductMapping[] = [];
+    if (matchedProduct) grantedProducts.push(matchedProduct);
+
+    if (Array.isArray(payload.order_bumps)) {
+      for (const bump of payload.order_bumps) {
+        const bumpMatch = resolveProductMapping(mappings, bump.product_id, bump.product_offer_id);
+        if (bumpMatch && !grantedProducts.some((p) => p.entitlementKey === bumpMatch.entitlementKey)) {
+          grantedProducts.push(bumpMatch);
+        }
+      }
+    }
+
+    if (grantedProducts.length === 0) {
       await repo.saveWebhookEvent({
         provider: 'kiwify',
         idempotencyKey,
@@ -366,7 +365,6 @@ export async function processKiwifyWebhook(params: {
       };
     }
 
-    // Proteção contra eventos fora de ordem: se pedido já foi reembolsado/chargeback, NÃO reativa!
     if (existingPurchase && TERMINAL_REVOKED_STATUSES.has(existingPurchase.status)) {
       await repo.saveWebhookEvent({
         provider: 'kiwify',
@@ -387,6 +385,7 @@ export async function processKiwifyWebhook(params: {
 
     const userProfile = await repo.findUserProfileByEmail(buyerEmail);
     const linkedUserId = userProfile?.emailVerified ? userProfile.id : null;
+    const primaryProduct = grantedProducts[0];
 
     const purchase = await repo.upsertPurchase({
       provider: 'kiwify',
@@ -394,8 +393,8 @@ export async function processKiwifyWebhook(params: {
       providerSubscriptionId: subscriptionId || null,
       buyerEmail,
       userId: linkedUserId,
-      productSlug: matchedProduct.slug,
-      productName: matchedProduct.name,
+      productSlug: primaryProduct.slug,
+      productName: primaryProduct.name,
       providerProductId,
       providerOfferId,
       status: 'paid',
@@ -403,17 +402,25 @@ export async function processKiwifyWebhook(params: {
     });
 
     const existingEnts = await repo.listEntitlementsByPurchaseId(purchase.id);
-    if (existingEnts.length === 0) {
-      await repo.createEntitlement({
-        userId: linkedUserId,
-        buyerEmail,
-        purchaseId: purchase.id,
-        entitlementKey: matchedProduct.entitlementKey,
-        status: 'active',
-        source: 'webhook',
-        reason: `Compra aprovada Kiwify (${matchedProduct.slug})`,
-      });
+    const existingKeys = new Set(existingEnts.map((e) => e.entitlementKey));
+    const grantedKeys: string[] = [];
+
+    for (const prod of grantedProducts) {
+      if (!existingKeys.has(prod.entitlementKey)) {
+        await repo.createEntitlement({
+          userId: linkedUserId,
+          buyerEmail,
+          purchaseId: purchase.id,
+          entitlementKey: prod.entitlementKey,
+          status: 'active',
+          source: 'webhook',
+          reason: `Compra aprovada Kiwify (${prod.slug})`,
+        });
+        grantedKeys.push(prod.entitlementKey);
+      }
     }
+
+    const appAccessGranted = grantedProducts.some((p) => p.grantsAppAccess);
 
     await repo.saveWebhookEvent({
       provider: 'kiwify',
@@ -432,8 +439,9 @@ export async function processKiwifyWebhook(params: {
       entityType: 'purchase',
       entityId: purchase.id,
       payload: {
-        productSlug: matchedProduct.slug,
-        grantsAppAccess: matchedProduct.grantsAppAccess,
+        productSlugs: grantedProducts.map((p) => p.slug),
+        grantedKeys,
+        grantsAppAccess: appAccessGranted,
         buyerEmailHash,
       },
     });
@@ -443,13 +451,13 @@ export async function processKiwifyWebhook(params: {
       body: {
         ok: true,
         outcome: 'processed',
-        productSlug: matchedProduct.slug,
-        accessGranted: matchedProduct.grantsAppAccess,
+        productSlug: primaryProduct.slug,
+        grantedEntitlements: grantedKeys,
+        accessGranted: appAccessGranted,
       },
     };
   }
 
-  // Evento não reconhecido: registra para auditoria e responde 200 para evitar reenvios infinitos
   await repo.saveWebhookEvent({
     provider: 'kiwify',
     idempotencyKey,

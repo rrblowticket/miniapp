@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import {
   CheckCircle2,
-  ClipboardCheck,
   Download,
   Moon,
   Share,
@@ -20,7 +19,7 @@ import {
   validateBackupPayload,
   type AppPersistState,
 } from '../services/storage';
-import type { AppRoute, FontScale, ThemeMode } from '../types/knowledge';
+import type { FontScale, ThemeMode } from '../types/knowledge';
 
 interface SettingsPageProps {
   theme: ThemeMode;
@@ -30,7 +29,6 @@ interface SettingsPageProps {
   onChangeFontScale: (scale: FontScale) => void;
   onRestoreBackup: (restored: AppPersistState) => void;
   onResetAllData: () => void;
-  onNavigate: (route: AppRoute) => void;
 }
 
 export function SettingsPage({
@@ -41,7 +39,6 @@ export function SettingsPage({
   onChangeFontScale,
   onRestoreBackup,
   onResetAllData,
-  onNavigate,
 }: SettingsPageProps) {
   const { canPromptInstall, isInstalled, promptInstall } = usePwaInstall();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -185,25 +182,6 @@ export function SettingsPage({
             <p className="mt-1">Toque em <strong>Compartilhar</strong> → <strong>Adicionar à Tela de Início</strong>.</p>
           </div>
         </div>
-      </section>
-
-      {/* Painel de gestão e revisão */}
-      <section className="app-card rounded-2xl p-4 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <ClipboardCheck className="h-5 w-5 text-[#F59E0B]" />
-          <h2 className="text-sm font-bold text-primary-theme">Gestão e revisão técnica</h2>
-        </div>
-        <p className="text-xs text-secondary-theme">
-          Organize rascunhos, filtre pendências e exporte o pacote de revisão para o especialista.
-        </p>
-        <button
-          id="open-review-panel-btn"
-          type="button"
-          onClick={() => onNavigate('revisao')}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 text-xs font-bold text-amber-300"
-        >
-          Abrir painel de preparação
-        </button>
       </section>
 
       {/* Backup e restauração */}

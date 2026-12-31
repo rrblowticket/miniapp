@@ -16,13 +16,13 @@ import { HomePage } from './pages/HomePage';
 import { InstallationPage } from './pages/InstallationPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { MaterialListPage } from './pages/MaterialListPage';
+import { ModernTechnicianToolsPage } from './pages/ModernTechnicianToolsPage';
 import {
   PricingCalculatorPage,
   type PricingToQuotationDraft,
 } from './pages/PricingCalculatorPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { QuotationsPage } from './pages/QuotationsPage';
-import { ReviewAdminPage } from './pages/ReviewAdminPage';
 import { SavedHistoryPage } from './pages/SavedHistoryPage';
 import { ScheduledReturnPage } from './pages/ScheduledReturnPage';
 import { ServiceJobsPage } from './pages/ServiceJobsPage';
@@ -34,7 +34,6 @@ import {
   loadAppStateSync,
   saveAppStateAsync,
   type AppPersistState,
-  type ReviewDecision,
 } from './services/storage';
 import type {
   CustomerEquipmentRecord,
@@ -43,13 +42,7 @@ import type {
   ServiceJobRecord,
   ServiceJobStatus,
 } from './types/crm';
-import type {
-  AppRoute,
-  KnowledgeCard,
-  ManufacturerInfo,
-  OfficialReference,
-  ServiceRecord,
-} from './types/knowledge';
+import type { AppRoute, KnowledgeCard, ServiceRecord } from './types/knowledge';
 import type { MaterialListRecord } from './types/materials';
 import type { QuotationRecord } from './types/quotation';
 
@@ -66,6 +59,7 @@ const CALCULAR_TABS: SubNavTab[] = [
   { route: 'materiais', label: 'Materiais', matchRoutes: ['calcular'] },
   { route: 'precificacao', label: 'Precificação' },
   { route: 'ferramentas', label: 'BTUs / Legado' },
+  { route: 'order-bump', label: 'Ferramentas Pro' },
 ];
 
 const SERVICOS_TABS: SubNavTab[] = [
@@ -75,7 +69,7 @@ const SERVICOS_TABS: SubNavTab[] = [
 ];
 
 function AuthenticatedWorkspace() {
-  const { userId, role, accessState, hasAppAccess } = useAuthAccess();
+  const { userId, role, accessState, hasAppAccess, passwordRecoveryMode } = useAuthAccess();
 
   const [state, setState] = useState<AppPersistState>(() => loadAppStateSync(userId));
   const [hydrated, setHydrated] = useState(false);
@@ -122,6 +116,9 @@ function AuthenticatedWorkspace() {
   }, [state.fontScale]);
 
   // Portão obrigatório de autorização (fail-closed)
+  if (passwordRecoveryMode) {
+    return <AuthLoginScreen mode="recovery" />;
+  }
   if (accessState === 'backend_unconfigured') {
     return <AuthLoginScreen mode="backend_unconfigured" />;
   }
@@ -137,8 +134,14 @@ function AuthenticatedWorkspace() {
   if (accessState === 'offline_unverified') {
     return <AuthLoginScreen mode="offline" />;
   }
+  if (accessState === 'session_expired') {
+    return <AuthLoginScreen mode="session_expired" />;
+  }
   if (accessState === 'unauthenticated') {
     return <AuthLoginScreen mode="login" />;
+  }
+  if (accessState === 'order_bump_only') {
+    return <ModernTechnicianToolsPage standalone />;
   }
   if (accessState === 'basic_plan_only') {
     return <AccessPendingScreen basicPlanOnly />;
@@ -150,7 +153,7 @@ function AuthenticatedWorkspace() {
     return <AccessRevokedScreen />;
   }
 
-  const isStaff = role === 'admin' || role === 'specialist_reviewer' || role === 'content_editor';
+  const isStaff = role === 'admin' || role === 'specialist_reviewer';
 
   const navigate = (nextRoute: AppRoute) => {
     setRoute(nextRoute);
@@ -347,25 +350,6 @@ function AuthenticatedWorkspace() {
     }));
   };
 
-  const handleAddCustomCard = (card: KnowledgeCard) => {
-    setState((prev) => ({ ...prev, customCards: [card, ...prev.customCards] }));
-  };
-
-  const handleAddCustomManufacturer = (m: ManufacturerInfo) => {
-    setState((prev) => ({ ...prev, customManufacturers: [m, ...prev.customManufacturers] }));
-  };
-
-  const handleAddCustomReference = (ref: OfficialReference) => {
-    setState((prev) => ({ ...prev, customReferences: [ref, ...prev.customReferences] }));
-  };
-
-  const handleSaveReviewDecision = (decision: ReviewDecision) => {
-    setState((prev) => ({
-      ...prev,
-      reviewDecisions: { ...prev.reviewDecisions, [decision.recordId]: decision },
-    }));
-  };
-
   return (
     <>
       <OfflineStatusBanner />
@@ -508,6 +492,8 @@ function AuthenticatedWorkspace() {
           />
         )}
 
+        {effectiveRoute === 'order-bump' && <ModernTechnicianToolsPage />}
+
         {effectiveRoute === 'orcamentos' && (
           <QuotationsPage
             key={quotationDraftFromPricing ? `${quotationDraftFromPricing.descricaoServico}-${quotationDraftFromPricing.valorMaoDeObra}` : 'orcamentos-default'}
@@ -557,24 +543,10 @@ function AuthenticatedWorkspace() {
             onChangeFontScale={(fontScale) => setState((prev) => ({ ...prev, fontScale }))}
             onRestoreBackup={(restored) => setState(restored)}
             onResetAllData={() => setState({ ...DEFAULT_STATE, theme: state.theme })}
-            onNavigate={navigate}
           />
         )}
 
         {effectiveRoute === 'admin' && <AdminConsolePage />}
-
-        {effectiveRoute === 'revisao' && (
-          <ReviewAdminPage
-            customCards={state.customCards}
-            customManufacturers={state.customManufacturers}
-            customReferences={state.customReferences}
-            reviewDecisions={state.reviewDecisions}
-            onAddCustomCard={handleAddCustomCard}
-            onAddCustomManufacturer={handleAddCustomManufacturer}
-            onAddCustomReference={handleAddCustomReference}
-            onSaveReviewDecision={handleSaveReviewDecision}
-          />
-        )}
       </AppShell>
       <PwaUpdateBanner />
     </>

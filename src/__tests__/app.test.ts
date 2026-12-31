@@ -14,13 +14,13 @@ import {
 import {
   calculateBudgetTotal,
   calculatePreliminaryBtu,
-  filterPublicCards,
+  getAuthorizedCommercialCards,
   getGlobalSearchMatches,
   matchesSearchTerms,
   normalizeSearchText,
 } from '../utils/calculations';
 
-describe('Split Pro 2.0 — Cálculos e Regras de Negócio', () => {
+describe('Central Split Pro 3.0 — Cálculos e Regras de Negócio', () => {
   it('calcula BTUs preliminares corretamente (sol da manhã)', () => {
     const res = calculatePreliminaryBtu({
       areaM2: 15,
@@ -65,7 +65,7 @@ describe('Split Pro 2.0 — Cálculos e Regras de Negócio', () => {
   });
 });
 
-describe('Split Pro 2.0 — Busca com Acentos e Sinônimos', () => {
+describe('Central Split Pro 3.0 — Busca com Acentos e Sinônimos', () => {
   it('normaliza acentos corretamente', () => {
     expect(normalizeSearchText('Refrigeração Insuficiente')).toBe('refrigeracao insuficiente');
   });
@@ -75,14 +75,18 @@ describe('Split Pro 2.0 — Busca com Acentos e Sinônimos', () => {
     expect(matchesSearchTerms('Ruído anormal na unidade interna', 'barulho')).toBe(true);
   });
 
-  it('busca global encontra fichas, códigos e glossário', () => {
-    const matches = getGlobalSearchMatches('CH05', KNOWLEDGE_CARDS, ERROR_CODES, GLOSSARY_TERMS);
-    expect(matches.errorCodes.some((e) => e.codigo === 'CH05')).toBe(true);
-    expect(matches.cards.length).toBeGreaterThan(0);
+  it('busca global encontra fichas, códigos e glossário apenas no conteúdo seguro liberado', () => {
+    const ch05Matches = getGlobalSearchMatches('CH05', KNOWLEDGE_CARDS, ERROR_CODES, GLOSSARY_TERMS);
+    expect(ch05Matches.errorCodes.some((e) => e.codigo === 'CH05')).toBe(true);
+    // Card restrito de comunicação foi isolado fisicamente no servidor
+    expect(ch05Matches.cards.length).toBe(0);
+
+    const drenoMatches = getGlobalSearchMatches('dreno', KNOWLEDGE_CARDS, ERROR_CODES, GLOSSARY_TERMS);
+    expect(drenoMatches.cards.length).toBeGreaterThan(0);
   });
 });
 
-describe('Split Pro 2.0 — Segurança, RBAC, Flags e Integridade', () => {
+describe('Central Split Pro 3.0 — Segurança, RBAC, Flags e Integridade', () => {
   it('mantém comercialização e checkout desativados por padrão', () => {
     expect(FEATURE_FLAGS.COMMERCIAL_ENABLED).toBe(false);
     expect(FEATURE_FLAGS.CHECKOUT_ENABLED).toBe(false);
@@ -105,12 +109,15 @@ describe('Split Pro 2.0 — Segurança, RBAC, Flags e Integridade', () => {
     expect(canApproveForPublication('specialist_reviewer', true)).toBe(true);
   });
 
-  it('não possui nenhuma aprovação técnica fictícia', () => {
-    expect(KNOWLEDGE_CARDS.every((c) => c.statusRevisao !== 'APROVADO PARA PUBLICAÇÃO')).toBe(true);
-    expect(ERROR_CODES.every((e) => e.statusRevisao !== 'APROVADO PARA PUBLICAÇÃO')).toBe(true);
+  it('não possui nenhuma aprovação técnica fictícia nem registro pendente no bundle frontend', () => {
+    expect(KNOWLEDGE_CARDS.length).toBe(14);
+    expect(KNOWLEDGE_CARDS.every((c) => !c.bloqueadoOperacional)).toBe(true);
+    expect(KNOWLEDGE_CARDS.every((c) => c.statusRevisao === 'DOCUMENTADO')).toBe(true);
+    expect(ERROR_CODES.length).toBe(8);
+    expect(ERROR_CODES.every((e) => e.statusRevisao === 'DOCUMENTADO')).toBe(true);
   });
 
-  it('todas as referências em fichas e códigos existem no registro oficial', () => {
+  it('todas as referências em fichas e códigos públicos existem no registro oficial', () => {
     const refIds = new Set(OFFICIAL_REFERENCES.map((r) => r.id));
     for (const card of KNOWLEDGE_CARDS) {
       expect(card.referenciasIds.length).toBeGreaterThan(0);
@@ -126,10 +133,9 @@ describe('Split Pro 2.0 — Segurança, RBAC, Flags e Integridade', () => {
     }
   });
 
-  it('filtra fichas de alto risco bloqueadas para views públicas', () => {
-    const publicCards = filterPublicCards(KNOWLEDGE_CARDS);
-    expect(publicCards.every((c) => !c.bloqueadoOperacional)).toBe(true);
-    expect(publicCards.length).toBeLessThan(KNOWLEDGE_CARDS.length);
+  it('garante que todas as fichas retornadas pelo filtro comercial estão autorizadas', () => {
+    const authorized = getAuthorizedCommercialCards(KNOWLEDGE_CARDS);
+    expect(authorized.length).toBe(KNOWLEDGE_CARDS.length);
   });
 
   it('valida restauração de backup JSON válido e rejeita payload inválido', () => {

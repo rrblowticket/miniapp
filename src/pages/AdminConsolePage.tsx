@@ -1,16 +1,28 @@
 import { AlertTriangle, CheckCircle2, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuthAccess } from '../context/AuthAccessContext';
-import { KNOWLEDGE_CARDS } from '../data/diagnostics';
-import { ERROR_CODES } from '../data/error-codes';
-import { INSTALLATION_RECORDS } from '../data/installations';
 
 interface AdminSnapshot {
+  users: Array<{
+    id: string;
+    email: string;
+    role: string;
+    emailVerified: boolean;
+    createdAt?: string;
+  }>;
+  products: Array<{
+    slug: string;
+    name: string;
+    planType: string;
+    grantsAppAccess: boolean;
+    entitlementKey: string;
+    kiwifyProductIds: string[];
+    kiwifyOfferIds: string[];
+  }>;
   purchases: Array<{
     id: string;
     providerOrderId: string;
     buyerEmail: string;
-    productName?: string | null;
     productSlug?: string | null;
     status: string;
     purchasedAt: string;
@@ -38,30 +50,63 @@ interface AdminSnapshot {
     entityId?: string | null;
     createdAt: string;
   }>;
+  technicalReviews: Array<{
+    id: string;
+    entityType: string;
+    entityId: string;
+    newStatus: string;
+    reviewerEmail?: string | null;
+    createdAt: string;
+  }>;
+}
+
+interface PendingReviewItem {
+  entityType: 'installation' | 'card' | 'error_code';
+  entityId: string;
+  titulo: string;
+  fabricante: string;
+  linhaModelo: string;
+  statusAtual: string;
+  fonteReferencia: string;
+  versaoDoc: string;
 }
 
 export function AdminConsolePage() {
   const { role, accessToken, hasAppAccess } = useAuthAccess();
   const isAdmin = role === 'admin' && hasAppAccess;
-  const isReviewer = (role === 'specialist_reviewer' || role === 'admin') && hasAppAccess;
+  const isSpecialist = role === 'specialist_reviewer' && hasAppAccess;
+  const canSeeTechReview = isAdmin || isSpecialist;
 
-  const [tab, setTab] = useState<'compradores' | 'revisao'>(isAdmin ? 'compradores' : 'revisao');
+  const [tab, setTab] = useState<
+    'usuarios' | 'licencas' | 'compras' | 'produtos' | 'auditoria' | 'revisao'
+  >(isAdmin ? 'usuarios' : 'revisao');
+
   const [snapshot, setSnapshot] = useState<AdminSnapshot | null>(null);
+  const [pendingItems, setPendingItems] = useState<PendingReviewItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Ação manual de acesso
+  // Licença manual
   const [targetEmail, setTargetEmail] = useState('');
-  const [justification, setJustification] = useState('');
+  const [entitlementKey, setEntitlementKey] = useState('app_central_split_pro');
   const [manualAction, setManualAction] = useState<'grant_manual' | 'revoke_manual'>('grant_manual');
+  const [justification, setJustification] = useState('');
+
+  // Produto Kiwify
+  const [prodSlug, setProdSlug] = useState('plano_completo_central_split_pro');
+  const [kiwifyProductId, setKiwifyProductId] = useState('');
+  const [kiwifyOfferIds, setKiwifyOfferIds] = useState('');
 
   // Revisão técnica
   const [reviewEntityType, setReviewEntityType] = useState<'installation' | 'card' | 'error_code'>('installation');
-  const [reviewEntityId, setReviewEntityId] = useState(INSTALLATION_RECORDS[0]?.id ?? '');
-  const [reviewNewStatus, setReviewNewStatus] = useState('Pendente de revisão técnica');
+  const [reviewEntityId, setReviewEntityId] = useState('');
+  const [reviewNewStatus, setReviewNewStatus] = useState('Pendente de revisão');
+  const [reviewSourceRef, setReviewSourceRef] = useState('');
+  const [reviewModel, setReviewModel] = useState('');
+  const [reviewVersion, setReviewVersion] = useState('');
   const [reviewJustification, setReviewJustification] = useState('');
 
-  const loadSnapshot = useCallback(async () => {
+  const loadAdminData = useCallback(async () => {
     if (!isAdmin || !accessToken) return;
     setLoading(true);
     setMsg(null);
@@ -84,7 +129,7 @@ export function AdminConsolePage() {
   }, [accessToken, isAdmin]);
 
   useEffect(() => {
-    if (!isAdmin || tab !== 'compradores' || !accessToken) return;
+    if (!isAdmin || tab === 'revisao' || !accessToken) return;
     let active = true;
     fetch('/api/admin/access', {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -93,29 +138,51 @@ export function AdminConsolePage() {
       .then(async (res) => {
         const data = (await res.json()) as AdminSnapshot & { ok: boolean; error?: string };
         if (!active) return;
-        if (!res.ok || !data.ok) {
-          setMsg({ type: 'err', text: data.error ?? 'Acesso negado pelo servidor.' });
-          return;
-        }
-        setSnapshot(data);
+        if (res.ok && data.ok) setSnapshot(data);
+        else setMsg({ type: 'err', text: data.error ?? 'Acesso negado.' });
       })
       .catch(() => {
-        if (!active) return;
-        setMsg({ type: 'err', text: 'Não foi possível consultar /api/admin/access.' });
+        if (active) setMsg({ type: 'err', text: 'Erro de comunicação com /api/admin/access.' });
       });
     return () => {
       active = false;
     };
   }, [accessToken, isAdmin, tab]);
 
-  if (!isAdmin && !isReviewer) {
+  useEffect(() => {
+    if (!canSeeTechReview || tab !== 'revisao' || !accessToken) return;
+    let active = true;
+    fetch('/api/admin/technical-review', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as {
+          ok: boolean;
+          pendingItems?: PendingReviewItem[];
+          error?: string;
+        };
+        if (!active) return;
+        if (res.ok && data.ok && Array.isArray(data.pendingItems)) {
+          setPendingItems(data.pendingItems);
+        }
+      })
+      .catch(() => {
+        if (active) setMsg({ type: 'err', text: 'Erro ao carregar fila técnica do servidor.' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, canSeeTechReview, tab]);
+
+  if (!isAdmin && !isSpecialist) {
     return (
       <div className="app-card rounded-2xl p-6 text-center space-y-2">
         <Lock className="mx-auto h-7 w-7 text-red-400" />
         <h1 className="text-base font-bold text-primary-theme">Acesso administrativo restrito</h1>
         <p className="text-xs text-muted-theme">
-          Esta área exige autenticação verificada no servidor com perfil{' '}
-          <code>admin</code> ou <code>specialist_reviewer</code>.
+          Exige perfil verificado no servidor (<code>admin</code> ou{' '}
+          <code>specialist_reviewer</code>).
         </p>
       </div>
     );
@@ -134,17 +201,44 @@ export function AdminConsolePage() {
       body: JSON.stringify({
         action: manualAction,
         targetEmail,
+        entitlementKey,
         justification,
       }),
     });
     const data = (await res.json()) as { ok: boolean; error?: string };
     if (!res.ok || !data.ok) {
-      setMsg({ type: 'err', text: data.error ?? 'Erro ao aplicar ação administrativa.' });
+      setMsg({ type: 'err', text: data.error ?? 'Erro ao aplicar ação.' });
       return;
     }
-    setMsg({ type: 'ok', text: 'Alteração registrada com sucesso e gravada em audit_logs.' });
+    setMsg({ type: 'ok', text: 'Licença atualizada e gravada em audit_logs.' });
     setJustification('');
-    void loadSnapshot();
+    void loadAdminData();
+  };
+
+  const handleProductMappingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    setMsg(null);
+    const res = await fetch('/api/admin/access', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        action: 'update_product_mapping',
+        slug: prodSlug,
+        kiwifyProductId: kiwifyProductId.trim() || null,
+        kiwifyOfferIds,
+      }),
+    });
+    const data = (await res.json()) as { ok: boolean; error?: string };
+    if (!res.ok || !data.ok) {
+      setMsg({ type: 'err', text: data.error ?? 'Erro ao atualizar produto.' });
+      return;
+    }
+    setMsg({ type: 'ok', text: 'Mapeamento Kiwify do produto atualizado.' });
+    void loadAdminData();
   };
 
   const handleTechReviewSubmit = async (e: React.FormEvent) => {
@@ -161,24 +255,31 @@ export function AdminConsolePage() {
         entityType: reviewEntityType,
         entityId: reviewEntityId,
         newStatus: reviewNewStatus,
+        sourceReference: reviewSourceRef,
+        targetModel: reviewModel,
+        reviewVersion: reviewVersion,
         justification: reviewJustification,
       }),
     });
     const data = (await res.json()) as { ok: boolean; error?: string };
     if (!res.ok || !data.ok) {
-      setMsg({ type: 'err', text: data.error ?? 'Erro ao registrar revisão técnica.' });
+      setMsg({ type: 'err', text: data.error ?? 'Operação bloqueada pelo servidor.' });
       return;
     }
-    setMsg({ type: 'ok', text: 'Decisão técnica registrada no servidor.' });
+    setMsg({ type: 'ok', text: 'Decisão técnica registrada com trilha de auditoria.' });
     setReviewJustification('');
   };
 
-  const pendingCardsCount = KNOWLEDGE_CARDS.filter(
-    (c) => c.statusRevisao !== 'DOCUMENTADO' && c.statusRevisao !== 'APROVADO PARA PUBLICAÇÃO'
-  ).length;
-  const pendingCodesCount = ERROR_CODES.filter(
-    (c) => c.statusRevisao !== 'DOCUMENTADO' && c.statusRevisao !== 'APROVADO PARA PUBLICAÇÃO'
-  ).length;
+  const adminTabs = isAdmin
+    ? [
+        { id: 'usuarios', label: 'Usuários' },
+        { id: 'licencas', label: 'Licenças' },
+        { id: 'compras', label: 'Compras' },
+        { id: 'produtos', label: 'Produtos' },
+        { id: 'auditoria', label: 'Webhooks & Auditoria' },
+        { id: 'revisao', label: 'Revisão Técnica' },
+      ]
+    : [{ id: 'revisao', label: 'Revisão Técnica' }];
 
   return (
     <div className="animate-view space-y-4">
@@ -186,16 +287,16 @@ export function AdminConsolePage() {
         <div>
           <h1 className="flex items-center gap-2 text-xl font-extrabold text-primary-theme">
             <ShieldCheck className="h-5 w-5 text-[#F97316]" />
-            Painel Administrativo
+            Painel {isSpecialist && !isAdmin ? 'de Revisão Técnica' : 'Administrativo'}
           </h1>
           <p className="text-xs text-muted-theme">
-            Todas as ações são validadas no servidor e registradas em trilha de auditoria.
+            Separação de funções ativa: {isAdmin ? 'gestão comercial (sem aprovação técnica)' : 'aprovação técnica (sem dados comerciais)'}.
           </p>
         </div>
-        {isAdmin && tab === 'compradores' && (
+        {isAdmin && (
           <button
             type="button"
-            onClick={() => void loadSnapshot()}
+            onClick={() => void loadAdminData()}
             disabled={loading}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-theme px-3 text-xs font-semibold text-[#38BDF8]"
           >
@@ -204,31 +305,21 @@ export function AdminConsolePage() {
         )}
       </div>
 
-      <div className="flex gap-2">
-        {isAdmin && (
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {adminTabs.map((t) => (
           <button
+            key={t.id}
             type="button"
-            onClick={() => setTab('compradores')}
-            className={`rounded-xl border px-3.5 py-2 text-xs font-bold ${
-              tab === 'compradores'
+            onClick={() => setTab(t.id as typeof tab)}
+            className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+              tab === t.id
                 ? 'border-[#F97316] bg-[#F97316]/15 text-[#FB923C]'
                 : 'border-theme text-secondary-theme'
             }`}
           >
-            Compradores & Acessos
+            {t.label}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setTab('revisao')}
-          className={`rounded-xl border px-3.5 py-2 text-xs font-bold ${
-            tab === 'revisao'
-              ? 'border-[#0EA5E9] bg-[#0EA5E9]/15 text-[#38BDF8]'
-              : 'border-theme text-secondary-theme'
-          }`}
-        >
-          Revisão Técnica ({pendingCardsCount + pendingCodesCount + INSTALLATION_RECORDS.length})
-        </button>
+        ))}
       </div>
 
       {msg && (
@@ -248,38 +339,79 @@ export function AdminConsolePage() {
         </div>
       )}
 
-      {tab === 'compradores' && isAdmin ? (
+      {tab === 'usuarios' && isAdmin && (
+        <section className="app-card rounded-2xl p-4 space-y-2 text-xs">
+          <h2 className="text-sm font-bold text-primary-theme">
+            Usuários cadastrados ({snapshot?.users.length ?? 0})
+          </h2>
+          {(snapshot?.users ?? []).length === 0 ? (
+            <p className="text-muted-theme">Nenhum perfil encontrado.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-theme text-[10px] uppercase text-muted-theme">
+                    <th className="py-2 pr-2">E-mail</th>
+                    <th className="py-2 pr-2">Perfil</th>
+                    <th className="py-2">Verificado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(snapshot?.users ?? []).map((u) => (
+                    <tr key={u.id} className="border-b border-theme/50">
+                      <td className="py-2 pr-2 font-mono">{u.email}</td>
+                      <td className="py-2 pr-2 font-semibold">{u.role}</td>
+                      <td className="py-2">{u.emailVerified ? 'Sim' : 'Não'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'licencas' && isAdmin && (
         <div className="space-y-4">
-          {/* Concessão / revogação manual com justificativa obrigatória */}
           <form onSubmit={handleManualSubmit} className="app-card rounded-2xl p-4 space-y-3">
             <h2 className="text-sm font-bold text-primary-theme">
-              Concessão ou revogação manual (com justificativa obrigatória)
+              Conceder ou revogar licença manualmente
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="email"
                 required
                 value={targetEmail}
                 onChange={(e) => setTargetEmail(e.target.value)}
-                placeholder="e-mail@comprador.com"
+                placeholder="e-mail@usuario.com"
                 className="app-input h-9 rounded-xl px-3 text-xs"
               />
               <select
-                aria-label="Ação administrativa"
+                aria-label="Produto / Licença"
+                value={entitlementKey}
+                onChange={(e) => setEntitlementKey(e.target.value)}
+                className="app-input h-9 rounded-xl px-2.5 text-xs"
+              >
+                <option value="app_central_split_pro">Plano Completo (App Central Split Pro)</option>
+                <option value="ferramentas_tecnico_moderno">Order Bump (Ferramentas do Técnico Moderno)</option>
+                <option value="diagnostico_pdf_5_0">Plano Básico (Diagnóstico 5.0 PDF)</option>
+              </select>
+              <select
+                aria-label="Ação"
                 value={manualAction}
                 onChange={(e) =>
                   setManualAction(e.target.value as 'grant_manual' | 'revoke_manual')
                 }
                 className="app-input h-9 rounded-xl px-2.5 text-xs"
               >
-                <option value="grant_manual">Conceder acesso (Plano Completo)</option>
-                <option value="revoke_manual">Revogar acesso ativo</option>
+                <option value="grant_manual">Conceder licença</option>
+                <option value="revoke_manual">Revogar licença ativa</option>
               </select>
               <button
                 type="submit"
                 className="h-9 rounded-xl bg-[#F97316] px-4 text-xs font-bold text-[#091D30]"
               >
-                Executar ação
+                Aplicar alteração
               </button>
             </div>
             <textarea
@@ -288,93 +420,145 @@ export function AdminConsolePage() {
               minLength={10}
               value={justification}
               onChange={(e) => setJustification(e.target.value)}
-              placeholder="Justificativa detalhada (mínimo de 10 caracteres)..."
+              placeholder="Justificativa obrigatória (mínimo 10 caracteres)..."
               className="app-input w-full rounded-xl p-2.5 text-xs"
             />
           </form>
 
-          {/* Listagem de compras e acessos */}
           <section className="app-card rounded-2xl p-4 space-y-2 text-xs">
             <h2 className="text-sm font-bold text-primary-theme">
-              Compras registradas ({snapshot?.purchases.length ?? 0})
+              Licenças registradas ({snapshot?.entitlements.length ?? 0})
             </h2>
-            {!snapshot || snapshot.purchases.length === 0 ? (
-              <p className="text-muted-theme">Nenhuma compra registrada ainda.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-theme text-[10px] uppercase text-muted-theme">
-                      <th className="py-2 pr-2">Comprador</th>
-                      <th className="py-2 pr-2">Pedido</th>
-                      <th className="py-2 pr-2">Plano</th>
-                      <th className="py-2 pr-2">Status</th>
-                      <th className="py-2">Data</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {snapshot.purchases.map((p) => (
-                      <tr key={p.id} className="border-b border-theme/50">
-                        <td className="py-2 pr-2 font-mono">{p.buyerEmail}</td>
-                        <td className="py-2 pr-2 font-mono">{p.providerOrderId}</td>
-                        <td className="py-2 pr-2">{p.productSlug ?? '—'}</td>
-                        <td className="py-2 pr-2 font-semibold">{p.status}</td>
-                        <td className="py-2">
-                          {new Date(p.purchasedAt).toLocaleDateString('pt-BR')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section className="app-card rounded-2xl p-4 space-y-2 text-xs">
-            <h2 className="text-sm font-bold text-primary-theme">
-              Histórico de eventos e auditoria
-            </h2>
-            <p className="text-muted-theme">
-              Webhooks recentes: {snapshot?.webhookEvents.length ?? 0} · Logs administrativos:{' '}
-              {snapshot?.auditLogs.length ?? 0}
-            </p>
-            {(snapshot?.auditLogs ?? []).slice(0, 8).map((log) => (
-              <div key={log.id} className="rounded-lg border border-theme px-3 py-2 text-[11px]">
-                <span className="font-mono font-bold text-[#38BDF8]">{log.action}</span> ·{' '}
-                {log.entityType} ({log.entityId ?? '—'}) ·{' '}
-                <span className="text-muted-theme">
-                  {new Date(log.createdAt).toLocaleString('pt-BR')}
-                </span>
+            {(snapshot?.entitlements ?? []).map((ent) => (
+              <div key={ent.id} className="rounded-lg border border-theme p-2.5 text-[11px]">
+                <span className="font-mono font-bold text-primary-theme">{ent.buyerEmail}</span> ·{' '}
+                <span className="font-mono text-[#38BDF8]">{ent.entitlementKey}</span> ·{' '}
+                <strong className={ent.status === 'active' ? 'text-[#22C55E]' : 'text-[#FB923C]'}>
+                  {ent.status}
+                </strong>{' '}
+                ({ent.source})
               </div>
             ))}
           </section>
         </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="app-card rounded-xl p-3">
-              <p className="font-mono text-lg font-extrabold text-[#FB923C]">
-                {INSTALLATION_RECORDS.length}
-              </p>
-              <p className="text-[10px] text-muted-theme">Instalação pendente</p>
-            </div>
-            <div className="app-card rounded-xl p-3">
-              <p className="font-mono text-lg font-extrabold text-[#38BDF8]">{pendingCardsCount}</p>
-              <p className="text-[10px] text-muted-theme">Fichas pendentes</p>
-            </div>
-            <div className="app-card rounded-xl p-3">
-              <p className="font-mono text-lg font-extrabold text-[#22C55E]">{pendingCodesCount}</p>
-              <p className="text-[10px] text-muted-theme">Códigos pendentes</p>
-            </div>
-          </div>
+      )}
 
-          <form onSubmit={handleTechReviewSubmit} className="app-card rounded-2xl p-4 space-y-3">
+      {tab === 'compras' && isAdmin && (
+        <section className="app-card rounded-2xl p-4 space-y-2 text-xs">
+          <h2 className="text-sm font-bold text-primary-theme">
+            Compras registradas ({snapshot?.purchases.length ?? 0})
+          </h2>
+          {(snapshot?.purchases ?? []).length === 0 ? (
+            <p className="text-muted-theme">Nenhuma compra registrada.</p>
+          ) : (
+            (snapshot?.purchases ?? []).map((p) => (
+              <div key={p.id} className="rounded-lg border border-theme p-2.5 text-[11px]">
+                <span className="font-mono font-bold">{p.providerOrderId}</span> · {p.buyerEmail} ·{' '}
+                <strong>{p.status}</strong> ({p.productSlug ?? '—'})
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {tab === 'produtos' && isAdmin && (
+        <div className="space-y-4">
+          <form onSubmit={handleProductMappingSubmit} className="app-card rounded-2xl p-4 space-y-3">
             <h2 className="text-sm font-bold text-primary-theme">
-              Registrar decisão de revisão técnica
+              Vincular IDs reais da Kiwify aos produtos
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select
-                aria-label="Tipo de registro técnico"
+                aria-label="Selecionar plano/produto"
+                value={prodSlug}
+                onChange={(e) => setProdSlug(e.target.value)}
+                className="app-input h-9 rounded-xl px-2.5 text-xs"
+              >
+                <option value="plano_basico_pdf">Plano Básico (PDF)</option>
+                <option value="plano_completo_central_split_pro">Plano Completo (App)</option>
+                <option value="order_bump_ferramentas">Order Bump (Ferramentas)</option>
+              </select>
+              <input
+                type="text"
+                value={kiwifyProductId}
+                onChange={(e) => setKiwifyProductId(e.target.value)}
+                placeholder="ID real do Produto Kiwify"
+                className="app-input h-9 rounded-xl px-3 font-mono text-xs"
+              />
+              <input
+                type="text"
+                value={kiwifyOfferIds}
+                onChange={(e) => setKiwifyOfferIds(e.target.value)}
+                placeholder="ID(s) de oferta (vírgula)"
+                className="app-input h-9 rounded-xl px-3 font-mono text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              className="h-9 rounded-xl bg-[#0EA5E9] px-4 text-xs font-bold text-[#091D30]"
+            >
+              Salvar mapeamento
+            </button>
+          </form>
+
+          <section className="app-card rounded-2xl p-4 space-y-2 text-xs">
+            <h2 className="text-sm font-bold text-primary-theme">Matriz comercial ativa</h2>
+            {(snapshot?.products ?? []).map((p) => (
+              <div key={p.slug} className="rounded-lg border border-theme p-2.5 text-[11px]">
+                <p className="font-bold text-primary-theme">{p.name}</p>
+                <p className="text-muted-theme">
+                  Licença: <code>{p.entitlementKey}</code> · Kiwify ID:{' '}
+                  <code>{p.kiwifyProductIds.join(', ') || 'aguardando configuração'}</code>
+                </p>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+
+      {tab === 'auditoria' && isAdmin && (
+        <div className="space-y-4 text-xs">
+          <section className="app-card rounded-2xl p-4 space-y-2">
+            <h2 className="text-sm font-bold text-primary-theme">
+              Eventos de webhook ({snapshot?.webhookEvents.length ?? 0})
+            </h2>
+            {(snapshot?.webhookEvents ?? []).slice(0, 15).map((ev) => (
+              <div key={ev.id} className="rounded-lg border border-theme p-2 text-[11px]">
+                <span className="font-mono font-bold text-[#38BDF8]">{ev.eventType}</span> ·{' '}
+                {ev.outcome} · {new Date(ev.receivedAt).toLocaleString('pt-BR')}
+              </div>
+            ))}
+          </section>
+          <section className="app-card rounded-2xl p-4 space-y-2">
+            <h2 className="text-sm font-bold text-primary-theme">
+              Trilha de auditoria ({snapshot?.auditLogs.length ?? 0})
+            </h2>
+            {(snapshot?.auditLogs ?? []).slice(0, 20).map((log) => (
+              <div key={log.id} className="rounded-lg border border-theme p-2 text-[11px]">
+                <span className="font-mono font-bold text-[#FB923C]">{log.action}</span> ·{' '}
+                {log.entityType} ({log.entityId ?? '—'}) ·{' '}
+                {new Date(log.createdAt).toLocaleString('pt-BR')}
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+
+      {tab === 'revisao' && (
+        <div className="space-y-4">
+          <form onSubmit={handleTechReviewSubmit} className="app-card rounded-2xl p-4 space-y-3">
+            <h2 className="text-sm font-bold text-primary-theme">
+              Registrar revisão técnica (5 status oficiais)
+            </h2>
+            {isAdmin && !isSpecialist && (
+              <p className="rounded-xl border border-[#F97316]/35 bg-[#F97316]/10 p-2.5 text-[11px] text-[#FB923C]">
+                Por Separação de Funções (SoD), administradores não podem marcar itens como{' '}
+                <strong>Aprovado</strong> — somente o Especialista Revisor autorizado.
+              </p>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                aria-label="Tipo"
                 value={reviewEntityType}
                 onChange={(e) =>
                   setReviewEntityType(e.target.value as 'installation' | 'card' | 'error_code')
@@ -390,21 +574,42 @@ export function AdminConsolePage() {
                 required
                 value={reviewEntityId}
                 onChange={(e) => setReviewEntityId(e.target.value)}
-                placeholder="ID do registro"
+                placeholder="Selecione um item na fila abaixo"
                 className="app-input h-9 rounded-xl px-3 font-mono text-xs"
               />
               <select
-                aria-label="Novo status técnico"
+                aria-label="Status"
                 value={reviewNewStatus}
                 onChange={(e) => setReviewNewStatus(e.target.value)}
                 className="app-input h-9 rounded-xl px-2.5 text-xs"
               >
                 <option value="Rascunho">Rascunho</option>
                 <option value="Fonte documental identificada">Fonte documental identificada</option>
-                <option value="Pendente de revisão técnica">Pendente de revisão técnica</option>
-                <option value="Aprovado por especialista">Aprovado por especialista</option>
+                <option value="Pendente de revisão">Pendente de revisão</option>
+                {isSpecialist && <option value="Aprovado">Aprovado</option>}
                 <option value="Arquivado">Arquivado</option>
               </select>
+              <input
+                type="text"
+                value={reviewSourceRef}
+                onChange={(e) => setReviewSourceRef(e.target.value)}
+                placeholder="Fonte documental / seção"
+                className="app-input h-9 rounded-xl px-3 text-xs"
+              />
+              <input
+                type="text"
+                value={reviewModel}
+                onChange={(e) => setReviewModel(e.target.value)}
+                placeholder="Modelo exato verificado"
+                className="app-input h-9 rounded-xl px-3 text-xs"
+              />
+              <input
+                type="text"
+                value={reviewVersion}
+                onChange={(e) => setReviewVersion(e.target.value)}
+                placeholder="Versão da revisão"
+                className="app-input h-9 rounded-xl px-3 text-xs"
+              />
             </div>
             <textarea
               rows={2}
@@ -412,7 +617,7 @@ export function AdminConsolePage() {
               minLength={10}
               value={reviewJustification}
               onChange={(e) => setReviewJustification(e.target.value)}
-              placeholder="Parecer / justificativa técnica com referência documental (mínimo 10 caracteres)..."
+              placeholder="Parecer técnico com referência documental (mínimo 10 caracteres)..."
               className="app-input w-full rounded-xl p-2.5 text-xs"
             />
             <button
@@ -422,6 +627,38 @@ export function AdminConsolePage() {
               Registrar decisão técnica
             </button>
           </form>
+
+          <section className="app-card rounded-2xl p-4 space-y-2 text-xs">
+            <h2 className="text-sm font-bold text-primary-theme">
+              Fila técnica isolada no servidor ({pendingItems.length} registros)
+            </h2>
+            <div className="max-h-96 overflow-y-auto space-y-1.5">
+              {pendingItems.map((item) => (
+                <button
+                  key={`${item.entityType}-${item.entityId}`}
+                  type="button"
+                  onClick={() => {
+                    setReviewEntityType(item.entityType);
+                    setReviewEntityId(item.entityId);
+                    setReviewSourceRef(item.fonteReferencia);
+                    setReviewModel(item.linhaModelo);
+                    setReviewVersion(item.versaoDoc);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-theme p-2.5 text-left hover:border-[#0EA5E9]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-primary-theme">{item.titulo}</p>
+                    <p className="text-[10px] font-mono text-muted-theme">
+                      {item.entityType} · {item.entityId}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded bg-[#F97316]/15 px-2 py-0.5 text-[10px] font-bold text-[#FB923C]">
+                    {item.statusAtual}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
         </div>
       )}
     </div>

@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { INSTALLATION_RECORDS } from '../data/installations';
+import { APPROVED_INSTALLATION_RECORDS } from '../data/installations';
 import {
   MATERIAL_CATEGORIES,
   type MaterialCategory,
@@ -111,7 +111,7 @@ export function MaterialListPage({
   };
 
   const handleImportApprovedSpec = () => {
-    const rec = INSTALLATION_RECORDS.find((r) => r.id === selectedInstallId);
+    const rec = APPROVED_INSTALLATION_RECORDS.find((r) => r.id === selectedInstallId);
     if (!rec) return;
     const result = importMaterialsFromApprovedSpec(rec, comprimentoEstimadoM);
     if (!result.allowed) {
@@ -268,10 +268,15 @@ export function MaterialListPage({
             aria-label="Selecionar registro técnico de instalação"
             value={selectedInstallId}
             onChange={(e) => setSelectedInstallId(e.target.value)}
-            className="app-input h-9 flex-1 rounded-xl px-2.5 text-xs"
+            disabled={APPROVED_INSTALLATION_RECORDS.length === 0}
+            className="app-input h-9 flex-1 rounded-xl px-2.5 text-xs disabled:opacity-60"
           >
-            <option value="">Importar de ficha técnica aprovada...</option>
-            {INSTALLATION_RECORDS.map((r) => (
+            <option value="">
+              {APPROVED_INSTALLATION_RECORDS.length === 0
+                ? 'Nenhuma ficha técnica aprovada disponível ainda (use adição manual)'
+                : 'Importar de ficha técnica aprovada...'}
+            </option>
+            {APPROVED_INSTALLATION_RECORDS.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.fabricanteNome} — {r.linha} ({r.statusRevisao})
               </option>

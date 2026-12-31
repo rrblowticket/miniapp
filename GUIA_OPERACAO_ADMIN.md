@@ -1,20 +1,33 @@
 # GUIA DE OPERAÇÃO ADMINISTRATIVA — CENTRAL SPLIT PRO 3.0
 
-## 1. Acesso ao Painel Administrativo
+## 1. Acesso ao Painel Administrativo (6 abas)
 
-O Painel Administrativo (`/perfil` → **Painel Administrativo**) é protegido por verificação real no servidor (`/api/admin/access` e `/api/admin/technical-review`). Ocultar o botão no frontend é apenas conveniência visual; chamadas sem JWT válido de `admin` ou `specialist_reviewer` retornam HTTP `401` ou `403`.
+O Painel Administrativo (`/perfil` → **Painel Administrativo**) é protegido por verificação real no servidor (`/api/admin/access` e `/api/admin/technical-review`). Ocultar o botão no frontend é apenas conveniência visual; chamadas sem JWT válido retornam HTTP `401` ou `403`.
 
-## 2. Gestão de Compradores e Acessos
+As 6 abas disponíveis são:
+1. **Usuários** (listagem e papel por usuário);
+2. **Licenças** (concessão/revogação manual por chave de produto);
+3. **Compras** (pedidos Kiwify e status);
+4. **Produtos** (configuração de `kiwify_product_id` e ofertas);
+5. **Webhooks & Auditoria** (eventos recebidos e `audit_logs`);
+6. **Revisão Técnica** (fila isolada no servidor com os 43 itens pendentes).
 
-- **Visualizar compras e status:** exibe pedido Kiwify, e-mail, plano vinculado, status (`paid`, `refunded`, `chargedback`, etc.) e trilha de `audit_logs`.
-- **Concessão manual:** informe o e-mail exato do cliente e uma justificativa obrigatória (mínimo de 10 caracteres). Registra `source = 'manual_admin'` e evento `admin_manual_grant` em `audit_logs`.
-- **Revogação manual:** revoga todos os entitlements ativos `app_central_split_pro` daquele e-mail com justificativa obrigatória, preservando histórico para auditoria.
+## 2. Gestão de Compradores, Produtos e Licenças (somente `admin`)
 
-## 3. Revisão Técnica de Conteúdo
+- **Chaves de licença suportadas:**
+  - `diagnostico_pdf_5_0` (Plano Básico — Diagnóstico Split Pro 5.0 em PDF);
+  - `app_central_split_pro` (Plano Completo — App Central Split Pro + módulos de orçamento e organização);
+  - `ferramentas_tecnico_moderno` (Order Bump — licença independente).
+- **Concessão manual:** informe o e-mail exato do cliente, selecione a chave de licença desejada e preencha uma justificativa obrigatória (mínimo de 10 caracteres). Registra `source = 'manual_admin'` e evento `admin_manual_grant` em `audit_logs`.
+- **Revogação manual:** revoga os entitlements ativos da licença selecionada para aquele e-mail com justificativa obrigatória, preservando histórico para auditoria.
+- **Segregação de funções (SoD):** o endpoint `/api/admin/access` aceita **exclusivamente** usuários com papel `admin`.
 
-- Apenas usuários com perfil `admin` ou `specialist_reviewer` autenticado podem registrar decisões em `/api/admin/technical-review`.
-- Nenhum código ou automação pode conceder `Aprovado por especialista` ou `APROVADO PARA PUBLICAÇÃO`.
-- O script `npm run audit-kb` falha automaticamente se algum registro do código-fonte contiver aprovação artificial.
+## 3. Revisão Técnica de Conteúdo (SoD estrita)
+
+- Os **43 registros pendentes** (7 fichas + 28 códigos + 8 instalações) residem exclusivamente em `server/data/pendingCatalog.ts` e só são servidos via `/api/admin/technical-review`.
+- Fluxo oficial de 5 status: `Rascunho`, `Fonte documental identificada`, `Pendente de revisão`, `Aprovado`, `Arquivado`.
+- **Regra estrita de aprovação:** somente um usuário autenticado com papel `specialist_reviewer` pode definir status `'Aprovado'`. Tentativas de aprovação por `admin` ou `client` são bloqueadas no servidor com HTTP `403`.
+- Nenhum código ou automação pode conceder aprovação técnica artificial. O script `npm run audit-kb` falha automaticamente se algum registro de `src/data/` contiver conteúdo pendente ou aprovação artificial.
 
 ## 4. Rotação do Token do Webhook Kiwify
 

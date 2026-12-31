@@ -15,8 +15,10 @@ export type UserRole =
 
 export type ClientAccessState =
   | 'unauthenticated'
+  | 'session_expired'
   | 'checking'
   | 'active'
+  | 'order_bump_only'
   | 'basic_plan_only'
   | 'pending_purchase'
   | 'revoked'

@@ -9,7 +9,9 @@ export type InstallationManufacturerId =
 export type InstallationReviewStatus =
   | 'Rascunho'
   | 'Fonte documental identificada'
+  | 'Pendente de revisão'
   | 'Pendente de revisão técnica'
+  | 'Aprovado'
   | 'Aprovado por especialista'
   | 'Arquivado';
 

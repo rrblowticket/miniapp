@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import { ERROR_CODES } from '../data/error-codes';
 import {
+  APPROVED_INSTALLATION_RECORDS,
   getApprovedInstallationSpecs,
-  INSTALLATION_RECORDS,
+  INSTALLATION_BRAND_PORTALS,
   UNAVAILABLE_SPEC_MESSAGE,
 } from '../data/installations';
 import { getStorageKeyForUser, validateBackupPayload } from '../services/storage';
@@ -66,35 +67,43 @@ describe('Fases 07 & 08 — Meus Atendimentos, Storage Isolado e Volta Programad
   });
 });
 
-describe('Governança Técnica — Conteúdo Pendente Bloqueado', () => {
-  it('exclui fichas e códigos pendentes/bloqueados da área comercial', () => {
+describe('Governança Técnica — Isolamento Físico no Frontend', () => {
+  it('garante que o frontend contém apenas fichas e códigos seguros documentados', () => {
     const cards = getAuthorizedCommercialCards(KNOWLEDGE_CARDS);
+    expect(cards.length).toBe(KNOWLEDGE_CARDS.length);
     expect(cards.every((c) => !c.bloqueadoOperacional)).toBe(true);
-    expect(
-      cards.every(
-        (c) =>
-          c.statusRevisao === 'DOCUMENTADO' || c.statusRevisao === 'APROVADO PARA PUBLICAÇÃO'
-      )
-    ).toBe(true);
-    expect(cards.length).toBeLessThan(KNOWLEDGE_CARDS.length);
 
     const codes = getAuthorizedCommercialErrorCodes(ERROR_CODES);
-    expect(
-      codes.every(
-        (c) =>
-          c.statusRevisao === 'DOCUMENTADO' || c.statusRevisao === 'APROVADO PARA PUBLICAÇÃO'
-      )
-    ).toBe(true);
-    expect(codes.length).toBeLessThan(ERROR_CODES.length);
+    expect(codes.length).toBe(ERROR_CODES.length);
+    expect(codes.every((c) => c.statusRevisao === 'DOCUMENTADO')).toBe(true);
   });
 
-  it('mantém todas as especificações de instalação como não disponíveis até aprovação real', () => {
-    expect(INSTALLATION_RECORDS.length).toBeGreaterThanOrEqual(6);
-    for (const rec of INSTALLATION_RECORDS) {
-      expect(getApprovedInstallationSpecs(rec)).toBeNull();
-    }
+  it('mantém registros de instalação aprovados vazios no frontend e preserva os 6 portais oficiais', () => {
+    expect(INSTALLATION_BRAND_PORTALS.length).toBe(6);
+    expect(APPROVED_INSTALLATION_RECORDS.length).toBe(0);
     expect(UNAVAILABLE_SPEC_MESSAGE).toBe(
       'Especificação não disponível. Consulte o manual oficial do modelo.'
     );
+    expect(
+      getApprovedInstallationSpecs({
+        id: 't1',
+        fabricanteId: 'lg',
+        fabricanteNome: 'LG',
+        linha: 'L1',
+        modeloEvaporadora: 'EV',
+        modeloCondensadora: 'CD',
+        capacidadeBtu: 12000,
+        tensaoNominal: '220V',
+        tecnologia: 'Inverter',
+        fluidoRefrigerante: 'R-32',
+        specs: null,
+        referenciaId: 'ref-lg-manuais-sistema',
+        manualUrl: 'https://www.lg.com/br/suporte/manuais-sistema/',
+        edicaoManual: 'Portal',
+        paginaReferencia: 'P.1',
+        dataConsulta: '2026-12-30',
+        statusRevisao: 'Pendente de revisão',
+      })
+    ).toBeNull();
   });
 });

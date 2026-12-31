@@ -99,7 +99,7 @@ export function AppShell({
               type="button"
               onClick={() => onNavigate('admin')}
               className={`mt-3 flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${
-                activeRoute === 'admin' || activeRoute === 'revisao'
+                activeRoute === 'admin'
                   ? 'border-[#F97316] bg-[#F97316]/15 text-[#F97316]'
                   : 'border-theme text-secondary-theme hover:border-[#F97316]/50 hover:text-[#F97316]'
               }`}
@@ -161,7 +161,7 @@ export function AppShell({
               onClick={() => onNavigate('perfil')}
               aria-label="Abrir perfil"
               className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                isNavItemActive(activeRoute, 'perfil', ['perfil', 'configuracoes', 'admin', 'revisao'])
+                isNavItemActive(activeRoute, 'perfil', ['perfil', 'configuracoes', 'admin'])
                   ? 'border-[#0EA5E9] bg-[#0EA5E9]/15 text-[#0EA5E9]'
                   : 'border-theme text-secondary-theme hover:border-[#0EA5E9]'
               }`}

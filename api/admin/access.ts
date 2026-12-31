@@ -1,5 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleAdminGrantOrRevoke } from '../../server/accessService';
+import {
+  handleAdminGrantOrRevoke,
+  handleAdminUpdateProductMapping,
+} from '../../server/accessService';
 import { checkRateLimit } from '../../server/rateLimit';
 import {
   createSupabaseServiceClient,
@@ -59,21 +62,56 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const actorRole = profile?.role ?? 'customer';
 
   if (actorRole !== 'admin') {
-    return sendJson(res, 403, { ok: false, error: 'Acesso restrito a administradores.' });
+    return sendJson(res, 403, {
+      ok: false,
+      error: 'Separação de funções: acesso restrito exclusivamente a administradores.',
+    });
   }
 
   if (req.method === 'GET') {
-    const [purchases, entitlements, webhookEvents, auditLogs] = await Promise.all([
-      repo.listAllPurchases(),
-      repo.listAllEntitlements(),
-      repo.listWebhookEvents(50),
-      repo.listAuditLogs(50),
-    ]);
-    return sendJson(res, 200, { ok: true, purchases, entitlements, webhookEvents, auditLogs });
+    const [users, products, purchases, entitlements, webhookEvents, auditLogs, technicalReviews] =
+      await Promise.all([
+        repo.listAllUsers(),
+        repo.getProductMappings(),
+        repo.listAllPurchases(),
+        repo.listAllEntitlements(),
+        repo.listWebhookEvents(50),
+        repo.listAuditLogs(50),
+        repo.listTechnicalReviews(50),
+      ]);
+    return sendJson(res, 200, {
+      ok: true,
+      users,
+      products,
+      purchases,
+      entitlements,
+      webhookEvents,
+      auditLogs,
+      technicalReviews,
+    });
   }
 
   if (req.method === 'POST') {
     const body = await readJsonBody(req);
+
+    if (body.action === 'update_product_mapping') {
+      const offerIds = Array.isArray(body.kiwifyOfferIds)
+        ? body.kiwifyOfferIds.map((x) => String(x).trim()).filter(Boolean)
+        : String(body.kiwifyOfferIds ?? '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+      const result = await handleAdminUpdateProductMapping({
+        repo,
+        actorId: user.id,
+        actorRole,
+        slug: String(body.slug ?? ''),
+        kiwifyProductId: body.kiwifyProductId ? String(body.kiwifyProductId) : null,
+        kiwifyOfferIds: offerIds,
+      });
+      return sendJson(res, result.statusCode, result.body);
+    }
+
     const action = body.action === 'revoke_manual' ? 'revoke_manual' : 'grant_manual';
     const result = await handleAdminGrantOrRevoke({
       repo,
@@ -81,6 +119,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       actorRole,
       action,
       targetEmail: String(body.targetEmail ?? ''),
+      entitlementKey: body.entitlementKey ? String(body.entitlementKey) : undefined,
       justification: String(body.justification ?? ''),
     });
     return sendJson(res, result.statusCode, result.body);

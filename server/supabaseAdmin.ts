@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { buildEnvProductMappings } from './kiwifyWebhook';
 import type {
+  ApprovedTechnicalReferenceDTO,
   AuditLogRecord,
   CommerceRepository,
   EntitlementRecord,
@@ -8,6 +9,7 @@ import type {
   PurchaseRecord,
   ServerUserRole,
   TechnicalReviewRecord,
+  UserProfileRecord,
   WebhookEventRecord,
 } from './types';
 
@@ -73,6 +75,51 @@ export class SupabaseCommerceRepository implements CommerceRepository {
         kiwifyOfferIds: Array.from(new Set([...dbOfferIds, ...(envMatch?.kiwifyOfferIds ?? [])])),
       };
     });
+  }
+
+  async updateProductKiwifyIds(
+    slug: string,
+    kiwifyProductId: string | null,
+    kiwifyOfferIds: string[]
+  ): Promise<ProductMapping> {
+    const { data: prod, error } = await this.client
+      .from('products')
+      .update({
+        kiwify_product_id: kiwifyProductId ? kiwifyProductId.trim() : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('slug', slug)
+      .select('*')
+      .single();
+    if (error || !prod) throw new Error(error?.message ?? 'Produto não encontrado.');
+
+    if (kiwifyOfferIds.length > 0) {
+      for (const offerId of kiwifyOfferIds) {
+        const clean = offerId.trim();
+        if (!clean) continue;
+        await this.client
+          .from('offers')
+          .upsert(
+            {
+              product_id: prod.id,
+              label: `Oferta ${clean}`,
+              kiwify_offer_id: clean,
+              active: true,
+            },
+            { onConflict: 'kiwify_offer_id' }
+          );
+      }
+    }
+
+    return {
+      slug: String(prod.slug),
+      name: String(prod.name),
+      planType: prod.plan_type as ProductMapping['planType'],
+      grantsAppAccess: Boolean(prod.grants_app_access),
+      entitlementKey: String(prod.entitlement_key),
+      kiwifyProductIds: prod.kiwify_product_id ? [String(prod.kiwify_product_id)] : [],
+      kiwifyOfferIds,
+    };
   }
 
   async findWebhookEventByKey(idempotencyKey: string): Promise<WebhookEventRecord | null> {
@@ -204,34 +251,43 @@ export class SupabaseCommerceRepository implements CommerceRepository {
     return (data ?? []).map((r) => this.mapPurchase(r));
   }
 
-  async findUserProfileByEmail(email: string) {
-    const { data } = await this.client
-      .from('profiles')
-      .select('id, email, role, email_verified')
-      .ilike('email', email.trim())
-      .maybeSingle();
-    if (!data) return null;
-    return {
-      id: String(data.id),
-      email: String(data.email),
-      role: data.role as ServerUserRole,
-      emailVerified: Boolean(data.email_verified),
-    };
-  }
-
-  async findUserProfileById(userId: string) {
-    const { data } = await this.client
-      .from('profiles')
-      .select('id, email, role, email_verified')
-      .eq('id', userId)
-      .maybeSingle();
-    if (!data) return null;
+  private mapProfile(data: Record<string, unknown>): UserProfileRecord {
     return {
       id: String(data.id),
       email: String(data.email ?? ''),
+      fullName: (data.full_name as string | null) ?? null,
       role: data.role as ServerUserRole,
       emailVerified: Boolean(data.email_verified),
+      professionalRegistry: (data.professional_registry as string | null) ?? null,
+      createdAt: data.created_at ? String(data.created_at) : undefined,
     };
+  }
+
+  async listAllUsers(): Promise<UserProfileRecord[]> {
+    const { data } = await this.client
+      .from('profiles')
+      .select('id, email, full_name, role, email_verified, professional_registry, created_at')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    return (data ?? []).map((r) => this.mapProfile(r));
+  }
+
+  async findUserProfileByEmail(email: string): Promise<UserProfileRecord | null> {
+    const { data } = await this.client
+      .from('profiles')
+      .select('id, email, full_name, role, email_verified, professional_registry, created_at')
+      .ilike('email', email.trim())
+      .maybeSingle();
+    return data ? this.mapProfile(data) : null;
+  }
+
+  async findUserProfileById(userId: string): Promise<UserProfileRecord | null> {
+    const { data } = await this.client
+      .from('profiles')
+      .select('id, email, full_name, role, email_verified, professional_registry, created_at')
+      .eq('id', userId)
+      .maybeSingle();
+    return data ? this.mapProfile(data) : null;
   }
 
   private mapEntitlement(row: Record<string, unknown>): EntitlementRecord {
@@ -390,11 +446,32 @@ export class SupabaseCommerceRepository implements CommerceRepository {
         previous_status: rec.previousStatus ?? null,
         new_status: rec.newStatus,
         reviewer_id: rec.reviewerId,
+        reviewer_email: rec.reviewerEmail ?? null,
+        source_reference: rec.sourceReference ?? null,
+        target_model: rec.targetModel ?? null,
+        review_version: rec.reviewVersion ?? null,
         justification: rec.justification,
       })
       .select('*')
       .single();
     if (error || !data) throw new Error(error?.message ?? 'Erro ao salvar revisão técnica.');
+
+    // Sincroniza status em technical_references quando aplicável
+    if (rec.entityType === 'installation') {
+      await this.client
+        .from('technical_references')
+        .update({
+          review_status: rec.newStatus,
+          reviewer_id: rec.newStatus === 'Aprovado' ? rec.reviewerId : null,
+          reviewer_email: rec.reviewerEmail ?? null,
+          source_reference: rec.sourceReference ?? null,
+          target_model: rec.targetModel ?? null,
+          review_version: rec.reviewVersion ?? null,
+          approved_at: rec.newStatus === 'Aprovado' ? new Date().toISOString() : null,
+        })
+        .eq('id', rec.entityId);
+    }
+
     return {
       id: data.id,
       entityType: data.entity_type,
@@ -402,6 +479,10 @@ export class SupabaseCommerceRepository implements CommerceRepository {
       previousStatus: data.previous_status,
       newStatus: data.new_status,
       reviewerId: data.reviewer_id,
+      reviewerEmail: data.reviewer_email,
+      sourceReference: data.source_reference,
+      targetModel: data.target_model,
+      reviewVersion: data.review_version,
       justification: data.justification,
       createdAt: data.created_at,
     };
@@ -420,8 +501,42 @@ export class SupabaseCommerceRepository implements CommerceRepository {
       previousStatus: r.previous_status,
       newStatus: r.new_status,
       reviewerId: r.reviewer_id,
+      reviewerEmail: r.reviewer_email,
+      sourceReference: r.source_reference,
+      targetModel: r.target_model,
+      reviewVersion: r.review_version,
       justification: r.justification,
       createdAt: r.created_at,
+    }));
+  }
+
+  async listApprovedTechnicalReferences(): Promise<ApprovedTechnicalReferenceDTO[]> {
+    const { data } = await this.client
+      .from('technical_references')
+      .select('*')
+      .eq('review_status', 'Aprovado')
+      .not('approved_specs_json', 'is', null);
+
+    return (data ?? []).map((r) => ({
+      id: String(r.id),
+      fabricanteId: String(r.manufacturer_id),
+      fabricanteNome: String(r.manufacturer_id).toUpperCase(),
+      linha: String(r.line_name),
+      modeloEvaporadora: String(r.evaporator_model),
+      modeloCondensadora: String(r.condenser_model),
+      capacidadeBtu: r.capacity_btu ? Number(r.capacity_btu) : null,
+      tensaoNominal: String(r.nominal_voltage ?? 'Confirmar etiqueta'),
+      tecnologia: r.technology as 'On/Off' | 'Inverter',
+      fluidoRefrigerante: String(r.refrigerant ?? 'Confirmar etiqueta'),
+      specs: r.approved_specs_json as Record<string, string>,
+      referenciaId: String(r.source_reference_id ?? ''),
+      manualUrl: String(r.manual_url),
+      edicaoManual: String(r.manual_edition ?? ''),
+      paginaReferencia: String(r.reference_page ?? ''),
+      dataConsulta: String(r.consulted_at ?? ''),
+      statusRevisao: 'Aprovado',
+      revisadoPor: String(r.reviewer_email ?? r.reviewer_id ?? ''),
+      dataAprovacao: String(r.approved_at ?? ''),
     }));
   }
 }

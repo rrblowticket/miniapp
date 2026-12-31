@@ -100,3 +100,29 @@ Arquivos locais não rastreados anteriores (`docs/commercial/Diagnostico-Split-P
   - Restaurar base v2.0 completa: usar a tag `v2.0-complex-backup` (`39b0294`).
   - Restaurar v1.0 original: usar a tag `v1.0-prod-backup` (`12e0dc6`).
   - A migration SQL v3 será aditiva e versionada em arquivo separado (`20261230_central_split_pro_v3.sql`), preservando a migration v2 existente.
+
+---
+
+## 8. Auditoria e Endurecimento v3.1 — Homologação Final (`2026-12-31`)
+
+- **Ponto de restauração criado:** tag `v3.0-pre-homologation-backup` apontando para `0b6417f0e0f9ddd7c2f67cabecc05a8c681d71d0`.
+- **Branch de produção (`main` / `origin/main`):** preservada e intocada em `dbeb76fdc10dc1da5e19ce45709fd68ea7e50dce`.
+- **Projeto Supabase exclusivo alvo:** `central-split-pro` (REF `qlowgmipqqtanbmddaaw`, `https://qlowgmipqqtanbmddaaw.supabase.co`, região São Paulo, plano gratuito). Nenhum outro banco (`rrblowticket's Project` ou `rrbfy-staging`) foi acessado ou alterado.
+- **Migration SQL v3.1 criada (aguardando execução com `SUPABASE_ACCESS_TOKEN`):** `supabase/migrations/20261231_homologation_v3_1.sql`.
+
+### Problemas encontrados e corrigidos na auditoria v3.1
+
+1. **`entitlements_status_check` sem `'revoked'` (migration v2):** corrigido em `20261231_homologation_v3_1.sql` para aceitar revogação explícita sem violação de constraint.
+2. **`profiles_update_admin_only` sem `WITH CHECK` explícito:** endurecido em `20261231_homologation_v3_1.sql` com `WITH CHECK (public.current_user_role() = 'admin')` contra escalonamento de privilégios.
+3. **FK de `official_references.manufacturer_id`:** garantido seed da linha `'norma'` em `public.manufacturers` antes da inserção das 24 referências oficiais.
+4. **Painel legado sem autenticação (`src/pages/ReviewAdminPage.tsx`):** removido junto com o botão `open-review-panel-btn` em `SettingsPage.tsx`, a rota `'revisao'` e os arquivos legados não utilizados (`src/data/diagnosticos.ts`, `src/data/codigosErro.ts`, `src/components/DiagnosticsTab.tsx`, `src/components/ErrorCodesTab.tsx`, `src/components/DiagnosticDetail.tsx`, `src/components/SavedTab.tsx`).
+5. **Repositório em memória no código de servidor:** `InMemoryCommerceRepository` removido de `server/types.ts` e movido exclusivamente para `server/__tests__/helpers/inMemoryCommerceRepository.ts`.
+6. **Isolamento físico de conteúdo técnico pendente fora do bundle público:** os **43 itens pendentes** (**7** fichas de diagnóstico + **28** códigos de erro + **8** fichas de instalação não aprovadas) foram removidos de `src/data/` e movidos exclusivamente para `server/data/pendingCatalog.ts`. O bundle frontend carrega apenas **14** fichas e **8** códigos `DOCUMENTADO`, além de `APPROVED_INSTALLATION_RECORDS = []`. Registros futuros aprovados serão servidos apenas por `GET /api/content/approved` (JWT + licença ativa).
+7. **Segregação estrita de funções (SoD):** apenas `specialist_reviewer` autenticado pode conceder status `'Aprovado'` em `/api/admin/technical-review` (tentativas de `admin` retornam HTTP `403`). Rotas de gestão comercial (`/api/admin/access`) são restritas exclusivamente a `admin`.
+8. **Matriz comercial oficial e Order Bump:** produtos alinhados em `diagnostico_pdf_5_0` (Plano Básico PDF), `app_central_split_pro` (Plano Completo) e `ferramentas_tecnico_moderno` (Order Bump independente com tela dedicada `ModernTechnicianToolsPage.tsx` e suporte a `order_bumps[]` no webhook Kiwify).
+9. **Recuperação de senha e sessão expirada:** suporte a login por senha e OTP, `resetPasswordForEmail`, evento `PASSWORD_RECOVERY` + `updatePassword` e sinalização explícita de `session_expired` em respostas HTTP `401`.
+10. **Scripts de automação prontos (travados no projeto alvo):**
+    - `scripts/supabase-migrate-and-verify.mjs` (executa v2 → v3 → v3.1 e valida RLS exclusivamente em `qlowgmipqqtanbmddaaw`);
+    - `scripts/seed-homologation-users.mjs` (cria os 7 perfis sintéticos de homologação e testa RLS ao vivo);
+    - `scripts/configure-vercel-preview.mjs` (configura variáveis apenas no ambiente `preview` da branch `feat/central-split-pro-3.0` e permite gerar Shareable Link de 24h via `VERCEL_TOKEN`).
+
