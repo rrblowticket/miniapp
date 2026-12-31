@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { CommerceRepository, ProductMapping, PurchaseRecord } from './types.ts';
+import type { CommerceRepository, ProductMapping, PurchaseRecord } from './types';
 
 export interface KiwifyWebhookEnvConfig {
   webhookToken: string;

@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleAdminGrantOrRevoke } from '../../server/accessService.ts';
-import { checkRateLimit } from '../../server/rateLimit.ts';
+import { handleAdminGrantOrRevoke } from '../../server/accessService';
+import { checkRateLimit } from '../../server/rateLimit';
 import {
   createSupabaseServiceClient,
   SupabaseCommerceRepository,
   verifyBearerUser,
-} from '../../server/supabaseAdmin.ts';
+} from '../../server/supabaseAdmin';
 
 function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {

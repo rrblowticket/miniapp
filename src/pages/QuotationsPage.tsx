@@ -9,7 +9,7 @@ import {
   CopyPlus,
   Pencil,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   QUOTATION_STATUSES,
   type QuotationRecord,
@@ -41,7 +41,6 @@ export function QuotationsPage({
   onSaveQuotation,
   onDeleteQuotation,
   draftFromPricing,
-  onClearDraft,
 }: QuotationsPageProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'Todos' | QuotationStatus>('Todos');
@@ -52,32 +51,29 @@ export function QuotationsPage({
   const [clienteNome, setClienteNome] = useState('');
   const [clienteTelefone, setClienteTelefone] = useState('');
   const [equipamentoIdentificacao, setEquipamentoIdentificacao] = useState('');
-  const [descricaoServico, setDescricaoServico] = useState('');
+  const [descricaoServico, setDescricaoServico] = useState(
+    () => draftFromPricing?.descricaoServico ?? ''
+  );
   const [materiaisIncluidos, setMateriaisIncluidos] = useState('');
-  const [valorMateriais, setValorMateriais] = useState(0);
-  const [valorMaoDeObra, setValorMaoDeObra] = useState(0);
-  const [valorServicosAdicionais, setValorServicosAdicionais] = useState(0);
-  const [desconto, setDesconto] = useState(0);
+  const [valorMateriais, setValorMateriais] = useState(
+    () => draftFromPricing?.valorMateriais ?? 0
+  );
+  const [valorMaoDeObra, setValorMaoDeObra] = useState(
+    () => draftFromPricing?.valorMaoDeObra ?? 0
+  );
+  const [valorServicosAdicionais, setValorServicosAdicionais] = useState(
+    () => draftFromPricing?.valorServicosAdicionais ?? 0
+  );
+  const [desconto, setDesconto] = useState(() => draftFromPricing?.desconto ?? 0);
   const [prazoEstimado, setPrazoEstimado] = useState('A combinar');
   const [validadeProposta, setValidadeProposta] = useState('7 dias');
   const [condicoesPagamento, setCondicoesPagamento] = useState('PIX ou cartão (a combinar)');
   const [observacoes, setObservacoes] = useState('');
   const [itensNaoIncluidos, setItensNaoIncluidos] = useState('');
   const [copied, setCopied] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!draftFromPricing) return;
-    setEditingId(null);
-    setDescricaoServico(draftFromPricing.descricaoServico);
-    setValorMateriais(draftFromPricing.valorMateriais);
-    setValorMaoDeObra(draftFromPricing.valorMaoDeObra);
-    setValorServicosAdicionais(draftFromPricing.valorServicosAdicionais);
-    setDesconto(draftFromPricing.desconto);
-    setStatus('Rascunho');
-    setFeedback('Valores importados da Calculadora de Precificação.');
-    onClearDraft?.();
-  }, [draftFromPricing, onClearDraft]);
+  const [feedback, setFeedback] = useState<string | null>(() =>
+    draftFromPricing ? 'Valores importados da Calculadora de Precificação.' : null
+  );
 
   const totalPreview = useMemo(
     () =>

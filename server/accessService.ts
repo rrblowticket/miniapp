@@ -2,7 +2,7 @@ import type {
   CommerceRepository,
   ServerUserRole,
   UserAccessSummary,
-} from './types.ts';
+} from './types';
 
 export const APP_ENTITLEMENT_KEY = 'app_central_split_pro';
 export const BASIC_PDF_ENTITLEMENT_KEY = 'guia_pdf_basico';

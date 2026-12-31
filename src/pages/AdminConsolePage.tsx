@@ -84,10 +84,29 @@ export function AdminConsolePage() {
   }, [accessToken, isAdmin]);
 
   useEffect(() => {
-    if (isAdmin && tab === 'compradores') {
-      void loadSnapshot();
-    }
-  }, [isAdmin, tab, loadSnapshot]);
+    if (!isAdmin || tab !== 'compradores' || !accessToken) return;
+    let active = true;
+    fetch('/api/admin/access', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as AdminSnapshot & { ok: boolean; error?: string };
+        if (!active) return;
+        if (!res.ok || !data.ok) {
+          setMsg({ type: 'err', text: data.error ?? 'Acesso negado pelo servidor.' });
+          return;
+        }
+        setSnapshot(data);
+      })
+      .catch(() => {
+        if (!active) return;
+        setMsg({ type: 'err', text: 'Não foi possível consultar /api/admin/access.' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, isAdmin, tab]);
 
   if (!isAdmin && !isReviewer) {
     return (

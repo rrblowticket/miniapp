@@ -488,6 +488,7 @@ function AuthenticatedWorkspace() {
 
         {effectiveRoute === 'precificacao' && (
           <PricingCalculatorPage
+            key={importedMaterialsCost ? `${importedMaterialsCost.label}-${importedMaterialsCost.value}` : 'precificacao-default'}
             materialLists={state.materialLists}
             importedMaterialsCost={importedMaterialsCost}
             onClearImportedCost={() => setImportedMaterialsCost(null)}
@@ -509,6 +510,7 @@ function AuthenticatedWorkspace() {
 
         {effectiveRoute === 'orcamentos' && (
           <QuotationsPage
+            key={quotationDraftFromPricing ? `${quotationDraftFromPricing.descricaoServico}-${quotationDraftFromPricing.valorMaoDeObra}` : 'orcamentos-default'}
             quotations={state.quotations}
             onSaveQuotation={handleSaveQuotation}
             onDeleteQuotation={handleDeleteQuotation}
@@ -555,6 +557,7 @@ function AuthenticatedWorkspace() {
             onChangeFontScale={(fontScale) => setState((prev) => ({ ...prev, fontScale }))}
             onRestoreBackup={(restored) => setState(restored)}
             onResetAllData={() => setState({ ...DEFAULT_STATE, theme: state.theme })}
+            onNavigate={navigate}
           />
         )}
 

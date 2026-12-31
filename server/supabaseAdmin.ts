@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildEnvProductMappings } from './kiwifyWebhook.ts';
+import { buildEnvProductMappings } from './kiwifyWebhook';
 import type {
   AuditLogRecord,
   CommerceRepository,
@@ -9,7 +9,7 @@ import type {
   ServerUserRole,
   TechnicalReviewRecord,
   WebhookEventRecord,
-} from './types.ts';
+} from './types';
 
 export function createSupabaseServiceClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;

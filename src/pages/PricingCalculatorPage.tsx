@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowRight, Calculator, Info } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { MaterialListRecord } from '../types/materials';
 import { calculateMaterialListSummary } from '../utils/materials';
 import { calculateServicePricing } from '../utils/pricing';
@@ -23,11 +23,10 @@ interface PricingCalculatorPageProps {
 export function PricingCalculatorPage({
   materialLists,
   importedMaterialsCost,
-  onClearImportedCost,
   onSendToQuotation,
 }: PricingCalculatorPageProps) {
   const [maoDeObra, setMaoDeObra] = useState(350);
-  const [materiais, setMateriais] = useState(0);
+  const [materiais, setMateriais] = useState(() => importedMaterialsCost?.value ?? 0);
   const [consumiveis, setConsumiveis] = useState(40);
   const [deslocamento, setDeslocamento] = useState(50);
   const [tempoEstimadoHoras, setTempoEstimadoHoras] = useState(4);
@@ -40,14 +39,9 @@ export function PricingCalculatorPage({
   const [margemDesejadaPct, setMargemDesejadaPct] = useState(25);
   const [descontoPct, setDescontoPct] = useState(0);
 
-  const [serviceLabel, setServiceLabel] = useState('Instalação de ar-condicionado Split');
-
-  useEffect(() => {
-    if (!importedMaterialsCost) return;
-    setMateriais(importedMaterialsCost.value);
-    setServiceLabel(importedMaterialsCost.label);
-    onClearImportedCost?.();
-  }, [importedMaterialsCost, onClearImportedCost]);
+  const [serviceLabel, setServiceLabel] = useState(
+    () => importedMaterialsCost?.label ?? 'Instalação de ar-condicionado Split'
+  );
 
   const result = useMemo(
     () =>
