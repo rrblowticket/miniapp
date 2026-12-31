@@ -1,7 +1,9 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
 /**
- * Adaptador Supabase fail-closed (sem dependências pesadas nem chaves privadas).
- * Quando VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY não estão configuradas,
- * o aplicativo não simula autenticação nem aprovações de servidor.
+ * Adaptador Supabase Auth no frontend (usa SOMENTE chaves públicas VITE_*).
+ * Nunca expõe service_role_key nem tokens Kiwify no navegador.
+ * Permanece rigorosamente fail-closed quando não configurado.
  */
 
 export type UserRole =
@@ -10,6 +12,16 @@ export type UserRole =
   | 'content_editor'
   | 'customer'
   | 'visitor';
+
+export type ClientAccessState =
+  | 'unauthenticated'
+  | 'checking'
+  | 'active'
+  | 'basic_plan_only'
+  | 'pending_purchase'
+  | 'revoked'
+  | 'backend_unconfigured'
+  | 'offline_unverified';
 
 export interface AuthSessionSummary {
   configured: boolean;
@@ -25,6 +37,26 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(url && anonKey && url.startsWith('https://'));
 }
 
+let cachedClient: SupabaseClient | null = null;
+
+export function getSupabaseBrowserClient(): SupabaseClient | null {
+  if (!isSupabaseConfigured()) return null;
+  if (!cachedClient) {
+    cachedClient = createClient(
+      String(import.meta.env.VITE_SUPABASE_URL),
+      String(import.meta.env.VITE_SUPABASE_ANON_KEY),
+      {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      }
+    );
+  }
+  return cachedClient;
+}
+
 export function getSafeSessionSummary(): AuthSessionSummary {
   if (!isSupabaseConfigured()) {
     return {
@@ -35,8 +67,6 @@ export function getSafeSessionSummary(): AuthSessionSummary {
       role: 'visitor',
     };
   }
-  // Quando as credenciais forem fornecidas no ambiente, o fluxo real de
-  // Supabase Auth deve popular esta sessão validada pelo servidor.
   return {
     configured: true,
     authenticated: false,

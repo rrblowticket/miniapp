@@ -1,4 +1,4 @@
-const CACHE_NAME = 'split-pro-public-v2.1.0';
+const CACHE_NAME = 'central-split-pro-shell-v3.0.0';
 const PUBLIC_STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -8,13 +8,16 @@ const PUBLIC_STATIC_ASSETS = [
   '/icon-512.png',
 ];
 
-// Caminhos que NUNCA devem ser armazenados no cache offline público
+// Caminhos privados/autenticados que NUNCA devem ser armazenados em cache offline
 const EXCLUDED_PATHS = ['/api/', '/admin/', '/internal/', '/private/'];
 
 function isCacheablePublicRequest(request) {
   if (request.method !== 'GET') return false;
   const url = new URL(request.url);
+  // Nunca armazena respostas de outros domínios (ex.: Supabase Auth / PostgreSQL / Kiwify)
   if (url.origin !== self.location.origin) return false;
+  if (url.hostname.includes('supabase.co')) return false;
+  if (request.headers.get('authorization')) return false;
   return !EXCLUDED_PATHS.some((prefix) => url.pathname.startsWith(prefix));
 }
 
@@ -31,7 +34,12 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith('split-pro-') || key.startsWith('diagnostico-split-pro-'))
+            .filter(
+              (key) =>
+                key.startsWith('split-pro-') ||
+                key.startsWith('diagnostico-split-pro-') ||
+                key.startsWith('central-split-pro-')
+            )
             .filter((key) => key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
@@ -40,17 +48,26 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Permite que a interface solicite ativação imediata da nova versão (sem apagar IndexedDB/localStorage)
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+  if (event.data && event.data.type === 'CLEAR_PRIVATE_CACHES') {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        )
+    );
   }
 });
 
 self.addEventListener('fetch', (event) => {
   if (!isCacheablePublicRequest(event.request)) return;
 
-  // Navegação SPA: network-first com fallback para index.html em cache offline
+  // Navegação SPA: network-first para evitar servir versão antiga após atualização ou revogação
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
@@ -66,7 +83,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Ativos estáticos públicos: stale-while-revalidate seguro
+  // Ativos estáticos públicos da shell: stale-while-revalidate
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
