@@ -4,7 +4,7 @@ import { APP_CONFIG } from '../config/app.config';
 import { KNOWLEDGE_CARDS } from '../data/diagnostics';
 import type { EquipmentTechnology, KnowledgeCard } from '../types/knowledge';
 import { RestrictedBadge, ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
-import { matchesSearchTerms } from '../utils/calculations';
+import { getAuthorizedCommercialCards, matchesSearchTerms } from '../utils/calculations';
 
 interface DiagnosticsPageProps {
   initialQuery: string;
@@ -28,9 +28,11 @@ export function DiagnosticsPage({
   const [technology, setTechnology] = useState<'Todas' | EquipmentTechnology>('Todas');
   const [onlySafe, setOnlySafe] = useState(false);
 
+  const authorizedCards = useMemo(() => getAuthorizedCommercialCards(KNOWLEDGE_CARDS), []);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return KNOWLEDGE_CARDS.filter((card) => {
+    return authorizedCards.filter((card) => {
       if (categoryId !== 'todos' && card.categoriaId !== categoryId) return false;
       if (technology !== 'Todas' && card.tecnologia !== 'Ambos' && card.tecnologia !== technology) {
         return false;
@@ -47,9 +49,9 @@ export function DiagnosticsPage({
       ].join(' ');
       return matchesSearchTerms(hay, q);
     });
-  }, [query, categoryId, technology, onlySafe]);
+  }, [authorizedCards, query, categoryId, technology, onlySafe]);
 
-  const activeCategoryIds = new Set(KNOWLEDGE_CARDS.map((c) => c.categoriaId));
+  const activeCategoryIds = new Set(authorizedCards.map((c) => c.categoriaId));
   const visibleCategories = APP_CONFIG.categorias.filter((cat) => activeCategoryIds.has(cat.id));
 
   return (

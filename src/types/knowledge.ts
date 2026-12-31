@@ -149,13 +149,25 @@ export interface CategoryConfig {
 
 export type AppRoute =
   | 'inicio'
+  | 'consultas'
   | 'diagnosticos'
   | 'ficha'
+  | 'instalacao'
   | 'codigos'
+  | 'checklists'
   | 'biblioteca'
-  | 'ferramentas'
   | 'salvos'
+  | 'calcular'
+  | 'materiais'
+  | 'precificacao'
+  | 'ferramentas'
+  | 'servicos'
+  | 'orcamentos'
+  | 'atendimentos'
+  | 'volta-programada'
+  | 'perfil'
   | 'configuracoes'
+  | 'admin'
   | 'revisao';
 
 export type ThemeMode = 'dark' | 'light';

@@ -7,12 +7,17 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const refsText = read('src/data/references/index.ts');
 const cardsText = read('src/data/diagnostics/index.ts');
 const codesText = read('src/data/error-codes/index.ts');
+const installationsPath = path.join(root, 'src/data/installations/index.ts');
+const installationsText = fs.existsSync(installationsPath)
+  ? fs.readFileSync(installationsPath, 'utf8')
+  : '';
 
 const refIds = [...refsText.matchAll(/id:\s*'(ref-[^']+)'/g)].map((m) => m[1]);
 const refSet = new Set(refIds);
 
 const cardIds = [...cardsText.matchAll(/id:\s*'(diag-[^']+)'/g)].map((m) => m[1]);
 const codeIds = [...codesText.matchAll(/id:\s*'([a-z]{2,3}-[^']+)'/g)].map((m) => m[1]);
+const instIds = [...installationsText.matchAll(/id:\s*'(inst-[^']+)'/g)].map((m) => m[1]);
 
 const errors = [];
 const warnings = [];
@@ -28,6 +33,7 @@ const checkDup = (label, list) => {
 checkDup('references', refIds);
 checkDup('diagnostics', cardIds);
 checkDup('error-codes', codeIds);
+checkDup('installations', instIds);
 
 // 2. Referências inexistentes
 for (const [fileLabel, text] of [
@@ -43,16 +49,23 @@ for (const [fileLabel, text] of [
   }
 }
 
+for (const m of installationsText.matchAll(/referenciaId:\s*'([^']+)'/g)) {
+  if (!refSet.has(m[1])) errors.push(`Referência inexistente (${m[1]}) em installations`);
+}
+
 // 3. Proibição de aprovação técnica fictícia sem revisão real
 if (cardsText.includes("'APROVADO PARA PUBLICAÇÃO'") || codesText.includes("'APROVADO PARA PUBLICAÇÃO'")) {
   errors.push('Encontrado status APROVADO PARA PUBLICAÇÃO sem registro formal de revisão humana.');
+}
+if (installationsText.includes("statusRevisao: 'Aprovado por especialista'")) {
+  errors.push('Encontrado registro de instalação marcado como Aprovado por especialista sem fluxo de revisão real.');
 }
 
 // 4. Verificação de valores universais proibidos na base pública
 const forbidden = ['ELECTRICAL_TABLE', '300–320 V DC', '500 microns', '10–60 V', '±5%'];
 for (const token of forbidden) {
-  if (cardsText.includes(token)) {
-    errors.push(`Valor universal proibido encontrado em diagnostics: "${token}"`);
+  if (cardsText.includes(token) || installationsText.includes(token)) {
+    errors.push(`Valor universal proibido encontrado: "${token}"`);
   }
 }
 
@@ -64,10 +77,14 @@ const blockedCards = (cardsText.match(/bloqueadoOperacional:\s*true/g) || []).le
 const docCodes = (codesText.match(/statusRevisao:\s*'DOCUMENTADO'/g) || []).length;
 const pendingCodes = (codesText.match(/statusRevisao:\s*'PENDENTE DE REVISÃO TÉCNICA'/g) || []).length;
 
-console.log('=== AUDITORIA DA BASE SPLIT PRO 2.0 ===');
+const instIdentified = (installationsText.match(/statusRevisao:\s*'Fonte documental identificada'/g) || []).length;
+const instPending = (installationsText.match(/statusRevisao:\s*'Pendente de revisão técnica'/g) || []).length;
+
+console.log('=== AUDITORIA DA BASE CENTRAL SPLIT PRO 3.0 ===');
 console.log(`Referências oficiais: ${refIds.length}`);
 console.log(`Fichas (diagnósticos): ${cardIds.length} (Documentadas: ${docCards} | Pendentes: ${pendingCards} | Bloqueadas operacionalmente: ${blockedCards})`);
 console.log(`Códigos de falha: ${codeIds.length} (Documentados: ${docCodes} | Pendentes: ${pendingCodes})`);
+console.log(`Instalação (equipamentos): ${instIds.length} (Fonte identificada: ${instIdentified} | Pendentes: ${instPending})`);
 
 if (warnings.length) {
   console.log('\nAvisos:', warnings);

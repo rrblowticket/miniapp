@@ -6,28 +6,42 @@ export interface NavItemConfig {
   shortLabel: string;
   icon: string;
   showInMobileBottom: boolean;
+  matchesRoutes?: AppRoute[];
+}
+
+export interface ModuleCardConfig {
+  id: string;
+  route: AppRoute;
+  title: string;
+  description: string;
+  icon: string;
+  accent: 'cyan' | 'green' | 'orange' | 'blue';
 }
 
 /**
- * Configuração central do E-book App.
- * Para reutilizar este template em outro nicho da fábrica de E-book Apps,
- * substitua este arquivo e os módulos em src/data/.
+ * Configuração central da Central Split Pro 3.0.
+ * Mantém a camada específica do produto desacoplada do núcleo reutilizável.
  */
 export const APP_CONFIG = {
-  id: 'diagnostico-split-pro',
-  nome: 'Diagnóstico Split Pro',
+  id: 'central-split-pro',
+  nome: 'Central Split Pro',
   nomeCurto: 'Split Pro',
-  versaoApp: '2.0.0-alpha',
-  versaoBase: '2026.12.28-rev1',
-  slogan: 'Guia técnico de consulta e registro em campo',
-  headline: 'Organize suas verificações técnicas antes de decidir pela troca de uma peça.',
+  versaoApp: '3.0.0',
+  versaoBase: '2026.12',
+  slogan: 'Central de ferramentas de campo para técnicos e instaladores',
+  headline: 'Da preparação dos materiais ao orçamento e acompanhamento do atendimento.',
   subheadline:
-    'Consulte sintomas, referências por fabricante, fichas visuais e checklists diretamente pelo celular.',
+    'Consulte especificações oficiais, organize materiais, calcule preços com margem real, gere orçamentos e acompanhe manutenções.',
   nicho: 'Climatização e Refrigeração — Split e Inverter',
   comercial: {
-    status: 'Em preparação — não publicado para venda',
-    planoBasicoSugerido: 'R$ 19,90 (hipótese sujeita à aprovação)',
-    planoCompletoSugerido: 'R$ 37,90 (hipótese sujeita à aprovação)',
+    status: 'Aguardando aprovação técnica e configuração Kiwify',
+    planoBasicoSugerido: 'Plano Básico — Guia Visual de Instalação e Materiais (PDF na Kiwify)',
+    planoCompletoSugerido:
+      'Plano Completo — Guias Visuais + Aplicativo Central Split Pro',
+    orderBumpsFuturos: [
+      'Guia de Ferramentas do Técnico Moderno',
+      'Kit de Atendimento Profissional',
+    ],
   },
   paleta: {
     navy: '#091D30',
@@ -37,7 +51,7 @@ export const APP_CONFIG = {
     lightBg: '#F3F6FA',
     lightText: '#0F172A',
     success: '#22C55E',
-    warning: '#F59E0B',
+    warning: '#F97316',
     danger: '#DC2626',
   },
   tipografia: {
@@ -46,20 +60,135 @@ export const APP_CONFIG = {
   },
   modulos: {
     diagnosticos: true,
+    instalacao: true,
+    materiais: true,
+    precificacao: true,
+    orcamentos: true,
+    checklists: true,
+    atendimentos: true,
+    voltaProgramada: true,
     codigosErro: true,
     biblioteca: true,
     ferramentas: true,
     historico: true,
     exportacao: true,
   },
+  modulosDashboard: [
+    {
+      id: 'mod-diagnostico',
+      route: 'diagnosticos',
+      title: 'Diagnóstico',
+      description: 'Fichas seguras por sintoma e triagem',
+      icon: 'stethoscope',
+      accent: 'cyan',
+    },
+    {
+      id: 'mod-instalacao',
+      route: 'instalacao',
+      title: 'Instalação',
+      description: 'Especificações por modelo e manuais',
+      icon: 'wrench',
+      accent: 'blue',
+    },
+    {
+      id: 'mod-materiais',
+      route: 'materiais',
+      title: 'Lista de materiais',
+      description: 'Compras por categoria, PDF e WhatsApp',
+      icon: 'package-check',
+      accent: 'cyan',
+    },
+    {
+      id: 'mod-precificacao',
+      route: 'precificacao',
+      title: 'Precificação',
+      description: 'Custo, margem sobre venda e markup',
+      icon: 'calculator',
+      accent: 'green',
+    },
+    {
+      id: 'mod-orcamentos',
+      route: 'orcamentos',
+      title: 'Orçamentos',
+      description: 'Propostas comerciais em PDF e WhatsApp',
+      icon: 'file-text',
+      accent: 'green',
+    },
+    {
+      id: 'mod-checklists',
+      route: 'checklists',
+      title: 'Checklists',
+      description: 'Triagem segura e pós-instalação',
+      icon: 'clipboard-check',
+      accent: 'orange',
+    },
+    {
+      id: 'mod-atendimentos',
+      route: 'atendimentos',
+      title: 'Meus atendimentos',
+      description: 'Clientes, equipamentos e histórico',
+      icon: 'briefcase',
+      accent: 'blue',
+    },
+    {
+      id: 'mod-volta-programada',
+      route: 'volta-programada',
+      title: 'Volta Programada',
+      description: 'Manutenções futuras e lembretes',
+      icon: 'calendar-clock',
+      accent: 'orange',
+    },
+  ] satisfies ModuleCardConfig[],
   navegacao: [
-    { id: 'inicio', label: 'Início', shortLabel: 'Início', icon: 'home', showInMobileBottom: true },
-    { id: 'diagnosticos', label: 'Diagnósticos', shortLabel: 'Fichas', icon: 'stethoscope', showInMobileBottom: true },
-    { id: 'codigos', label: 'Códigos de Falhas', shortLabel: 'Códigos', icon: 'search-code', showInMobileBottom: true },
-    { id: 'biblioteca', label: 'Biblioteca', shortLabel: 'Biblioteca', icon: 'book-open', showInMobileBottom: false },
-    { id: 'ferramentas', label: 'Ferramentas', shortLabel: 'Ferram.', icon: 'calculator', showInMobileBottom: true },
-    { id: 'salvos', label: 'Favoritos e Histórico', shortLabel: 'Salvos', icon: 'bookmark', showInMobileBottom: true },
-    { id: 'configuracoes', label: 'Configurações', shortLabel: 'Config.', icon: 'settings', showInMobileBottom: false },
+    {
+      id: 'inicio',
+      label: 'Início',
+      shortLabel: 'Início',
+      icon: 'home',
+      showInMobileBottom: true,
+      matchesRoutes: ['inicio'],
+    },
+    {
+      id: 'consultas',
+      label: 'Consultas',
+      shortLabel: 'Consultas',
+      icon: 'stethoscope',
+      showInMobileBottom: true,
+      matchesRoutes: [
+        'consultas',
+        'diagnosticos',
+        'ficha',
+        'instalacao',
+        'codigos',
+        'checklists',
+        'biblioteca',
+        'salvos',
+      ],
+    },
+    {
+      id: 'calcular',
+      label: 'Calcular',
+      shortLabel: 'Calcular',
+      icon: 'calculator',
+      showInMobileBottom: true,
+      matchesRoutes: ['calcular', 'materiais', 'precificacao', 'ferramentas'],
+    },
+    {
+      id: 'servicos',
+      label: 'Serviços',
+      shortLabel: 'Serviços',
+      icon: 'briefcase',
+      showInMobileBottom: true,
+      matchesRoutes: ['servicos', 'orcamentos', 'atendimentos', 'volta-programada'],
+    },
+    {
+      id: 'perfil',
+      label: 'Perfil',
+      shortLabel: 'Perfil',
+      icon: 'user',
+      showInMobileBottom: true,
+      matchesRoutes: ['perfil', 'configuracoes', 'admin', 'revisao'],
+    },
   ] satisfies NavItemConfig[],
   categorias: [
     { id: 'nao-liga', nome: 'Não liga', descricaoCurta: 'Alimentação, comandos e painel', icone: 'power' },

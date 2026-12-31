@@ -1,4 +1,4 @@
-import type { KnowledgeCard } from '../types/knowledge';
+import type { ErrorCodeRecord, KnowledgeCard } from '../types/knowledge';
 
 export interface BtuCalculationInput {
   areaM2: number;
@@ -76,6 +76,29 @@ export function calculateBudgetTotal(input: BudgetEstimateInput): number {
  */
 export function filterPublicCards(cards: KnowledgeCard[]): KnowledgeCard[] {
   return cards.filter((card) => !card.bloqueadoOperacional);
+}
+
+/**
+ * Governança comercial 3.0: retorna exclusivamente fichas sem bloqueio operacional
+ * e com status autorizado ('DOCUMENTADO' ou 'APROVADO PARA PUBLICAÇÃO').
+ */
+export function getAuthorizedCommercialCards(cards: KnowledgeCard[]): KnowledgeCard[] {
+  return cards.filter(
+    (card) =>
+      !card.bloqueadoOperacional &&
+      (card.statusRevisao === 'DOCUMENTADO' || card.statusRevisao === 'APROVADO PARA PUBLICAÇÃO')
+  );
+}
+
+/**
+ * Governança comercial 3.0: retorna exclusivamente códigos de erro documentados
+ * ou formalmente aprovados por especialista.
+ */
+export function getAuthorizedCommercialErrorCodes(codes: ErrorCodeRecord[]): ErrorCodeRecord[] {
+  return codes.filter(
+    (code) =>
+      code.statusRevisao === 'DOCUMENTADO' || code.statusRevisao === 'APROVADO PARA PUBLICAÇÃO'
+  );
 }
 
 export function normalizeSearchText(text: string): string {

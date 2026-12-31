@@ -1,7 +1,7 @@
 {
-  "name": "Diagnóstico Split Pro",
+  "name": "Central Split Pro",
   "short_name": "Split Pro",
-  "description": "Consulta rápida em campo para técnicos e instaladores de ar-condicionado Split e Inverter.",
+  "description": "Central de ferramentas digitais para técnicos e instaladores de ar-condicionado Split e Inverter.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,7 +9,7 @@
   "background_color": "#091D30",
   "theme_color": "#091D30",
   "lang": "pt-BR",
-  "categories": ["utilities", "productivity"],
+  "categories": ["utilities", "productivity", "business"],
   "icons": [
     {
       "src": "/icon-192.png",

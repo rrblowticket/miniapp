@@ -4,14 +4,17 @@ import { ReviewStatusBadge, RiskBadge } from '../components/StatusBadges';
 import { ERROR_CODES } from '../data/error-codes';
 import { MANUFACTURERS } from '../data/manufacturers';
 import { getReferenceById } from '../data/references';
+import { getAuthorizedCommercialErrorCodes } from '../utils/calculations';
 
 export function ErrorCodesPage() {
   const [brand, setBrand] = useState<string>('todas');
   const [query, setQuery] = useState('');
 
+  const authorizedCodes = useMemo(() => getAuthorizedCommercialErrorCodes(ERROR_CODES), []);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ERROR_CODES.filter((item) => {
+    return authorizedCodes.filter((item) => {
       if (brand !== 'todas' && item.fabricanteId !== brand) return false;
       if (!q) return true;
       return (
@@ -22,14 +25,14 @@ export function ErrorCodesPage() {
         item.causaDocumentada.toLowerCase().includes(q)
       );
     });
-  }, [brand, query]);
+  }, [authorizedCodes, brand, query]);
 
   return (
     <div className="animate-view space-y-4">
       <div>
         <h1 className="text-xl font-extrabold text-primary-theme">Códigos de Falhas</h1>
         <p className="text-xs text-muted-theme mt-0.5">
-          {ERROR_CODES.length} registros auditados por fabricante. Confirme sempre o modelo exato na etiqueta.
+          {authorizedCodes.length} códigos documentados liberados para consulta (registros pendentes permanecem na fila de revisão técnica).
         </p>
       </div>
 

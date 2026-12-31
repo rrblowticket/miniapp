@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
 import {
-  Bookmark,
-  BookOpen,
+  Briefcase,
   Calculator,
   Home,
   Moon,
-  SearchCode,
-  Settings,
+  ShieldCheck,
   Snowflake,
   Stethoscope,
   Sun,
+  User,
 } from 'lucide-react';
 import { APP_CONFIG } from '../config/app.config';
 import type { AppRoute, ThemeMode } from '../types/knowledge';
@@ -20,18 +19,23 @@ interface AppShellProps {
   favoritesCount: number;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  isStaff?: boolean;
   children: ReactNode;
 }
 
 const ICON_MAP: Record<string, typeof Home> = {
   home: Home,
   stethoscope: Stethoscope,
-  'search-code': SearchCode,
-  'book-open': BookOpen,
   calculator: Calculator,
-  bookmark: Bookmark,
-  settings: Settings,
+  briefcase: Briefcase,
+  user: User,
 };
+
+function isNavItemActive(activeRoute: AppRoute, navId: AppRoute, matchesRoutes?: AppRoute[]): boolean {
+  if (activeRoute === navId) return true;
+  if (matchesRoutes?.includes(activeRoute)) return true;
+  return false;
+}
 
 export function AppShell({
   activeRoute,
@@ -39,9 +43,9 @@ export function AppShell({
   favoritesCount,
   theme,
   onToggleTheme,
+  isStaff = false,
   children,
 }: AppShellProps) {
-  const effectiveRoute = activeRoute === 'ficha' ? 'diagnosticos' : activeRoute;
   const mobileNav = APP_CONFIG.navegacao.filter((item) => item.showInMobileBottom);
 
   return (
@@ -65,7 +69,7 @@ export function AppShell({
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Menu principal">
           {APP_CONFIG.navegacao.map((item) => {
             const Icon = ICON_MAP[item.icon] ?? Home;
-            const isActive = effectiveRoute === item.id;
+            const isActive = isNavItemActive(activeRoute, item.id, item.matchesRoutes);
             return (
               <button
                 key={item.id}
@@ -81,7 +85,7 @@ export function AppShell({
                   <Icon className="h-4.5 w-4.5" strokeWidth={isActive ? 2.4 : 2} />
                   {item.label}
                 </span>
-                {item.id === 'salvos' && favoritesCount > 0 && (
+                {item.id === 'consultas' && favoritesCount > 0 && (
                   <span className="rounded-full bg-[#22C55E] px-2 py-0.5 text-[11px] font-bold text-[#091D30]">
                     {favoritesCount}
                   </span>
@@ -89,6 +93,21 @@ export function AppShell({
               </button>
             );
           })}
+
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className={`mt-3 flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeRoute === 'admin' || activeRoute === 'revisao'
+                  ? 'border-[#F97316] bg-[#F97316]/15 text-[#F97316]'
+                  : 'border-theme text-secondary-theme hover:border-[#F97316]/50 hover:text-[#F97316]'
+              }`}
+            >
+              <ShieldCheck className="h-4.5 w-4.5" />
+              Painel Admin
+            </button>
+          )}
         </nav>
 
         <div className="border-t border-theme p-4 space-y-2">
@@ -101,7 +120,7 @@ export function AppShell({
             {theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
           </button>
           <p className="text-center text-[10px] text-muted-theme">
-            Base {APP_CONFIG.versaoBase}
+            Base {APP_CONFIG.versaoBase} · v{APP_CONFIG.versaoApp}
           </p>
         </div>
       </aside>
@@ -123,12 +142,12 @@ export function AppShell({
                 {APP_CONFIG.nome}
               </p>
               <p className="truncate text-[11px] text-muted-theme leading-tight">
-                {APP_CONFIG.slogan}
+                v{APP_CONFIG.versaoApp} · Ferramentas de Campo
               </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={onToggleTheme}
@@ -139,24 +158,24 @@ export function AppShell({
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('configuracoes')}
-              aria-label="Abrir configurações"
+              onClick={() => onNavigate('perfil')}
+              aria-label="Abrir perfil"
               className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                activeRoute === 'configuracoes'
+                isNavItemActive(activeRoute, 'perfil', ['perfil', 'configuracoes', 'admin', 'revisao'])
                   ? 'border-[#0EA5E9] bg-[#0EA5E9]/15 text-[#0EA5E9]'
                   : 'border-theme text-secondary-theme hover:border-[#0EA5E9]'
               }`}
             >
-              <Settings className="h-4 w-4" />
+              <User className="h-4 w-4" />
             </button>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-24 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
           {children}
         </main>
 
-        {/* Navegação inferior fixa no mobile */}
+        {/* Navegação inferior fixa no mobile (5 opções obrigatórias) */}
         <nav
           aria-label="Navegação inferior"
           className="fixed bottom-0 inset-x-0 z-30 border-t border-theme app-elevated backdrop-blur-md lg:hidden pb-safe"
@@ -164,7 +183,7 @@ export function AppShell({
           <div className="grid grid-cols-5 gap-0.5 px-1.5 pt-1.5">
             {mobileNav.map((item) => {
               const Icon = ICON_MAP[item.icon] ?? Home;
-              const isActive = effectiveRoute === item.id;
+              const isActive = isNavItemActive(activeRoute, item.id, item.matchesRoutes);
               return (
                 <button
                   key={item.id}
@@ -179,7 +198,7 @@ export function AppShell({
                 >
                   <div className="relative">
                     <Icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 2} />
-                    {item.id === 'salvos' && favoritesCount > 0 && (
+                    {item.id === 'consultas' && favoritesCount > 0 && (
                       <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#22C55E] px-1 text-[9px] font-bold text-[#091D30]">
                         {favoritesCount}
                       </span>
