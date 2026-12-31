@@ -1,4 +1,10 @@
 import type {
+  CustomerEquipmentRecord,
+  CustomerRecord,
+  MaintenanceReminderRecord,
+  ServiceJobRecord,
+} from '../types/crm';
+import type {
   FontScale,
   KnowledgeCard,
   ManufacturerInfo,
@@ -7,6 +13,8 @@ import type {
   ServiceRecord,
   ThemeMode,
 } from '../types/knowledge';
+import type { MaterialListRecord } from '../types/materials';
+import type { QuotationRecord } from '../types/quotation';
 
 export interface ReviewDecision {
   recordId: string;
@@ -22,6 +30,12 @@ export interface AppPersistState {
   notes: Record<string, string>;
   recentIds: string[];
   serviceRecords: ServiceRecord[];
+  customers: CustomerRecord[];
+  customerEquipments: CustomerEquipmentRecord[];
+  serviceJobs: ServiceJobRecord[];
+  materialLists: MaterialListRecord[];
+  quotations: QuotationRecord[];
+  maintenanceReminders: MaintenanceReminderRecord[];
   theme: ThemeMode;
   fontScale: FontScale;
   /** Rascunhos locais criados no painel de gestão (nunca sobrescrevem a base oficial sem commit). */
@@ -32,10 +46,16 @@ export interface AppPersistState {
 }
 
 const DB_NAME = 'split-pro-v2-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'app_state';
-const STATE_KEY = 'singleton';
+const LEGACY_STATE_KEY = 'singleton';
 const LEGACY_KEY = 'split-pro-v2:state';
+const V3_KEY_PREFIX = 'split-pro-v3:user:';
+
+export function getStorageKeyForUser(userId: string | null | undefined): string {
+  const safeId = userId && userId.trim() ? userId.trim().replace(/[^a-zA-Z0-9_-]/g, '_') : 'local';
+  return `${V3_KEY_PREFIX}${safeId}`;
+}
 
 export const DEFAULT_STATE: AppPersistState = {
   favorites: [],
@@ -43,6 +63,12 @@ export const DEFAULT_STATE: AppPersistState = {
   notes: {},
   recentIds: [],
   serviceRecords: [],
+  customers: [],
+  customerEquipments: [],
+  serviceJobs: [],
+  materialLists: [],
+  quotations: [],
+  maintenanceReminders: [],
   theme: 'dark',
   fontScale: 'normal',
   customCards: [],
@@ -51,14 +77,53 @@ export const DEFAULT_STATE: AppPersistState = {
   reviewDecisions: {},
 };
 
+function migrateLegacyServiceRecords(records: ServiceRecord[]): ServiceJobRecord[] {
+  return records.map((r) => {
+    const statusMap: Record<ServiceRecord['status'], ServiceJobRecord['status']> = {
+      'Em análise': 'Em andamento',
+      'Aguardando peça': 'Aguardando aprovação',
+      Encaminhado: 'Aguardando aprovação',
+      Concluído: 'Concluído',
+    };
+    const nowIso = new Date().toISOString();
+    return {
+      id: `job-mig-${r.id}`,
+      clienteNome: r.cliente,
+      equipamentoResumo: [r.fabricante, r.modelo].filter(Boolean).join(' — '),
+      tipoServico: r.sintoma || 'Atendimento migrado v2',
+      dataAgendadaIso: nowIso.slice(0, 10),
+      status: statusMap[r.status] ?? 'Atendimento agendado',
+      anotacoes: [r.codigoExibido && r.codigoExibido !== 'Nenhum' ? `Código: ${r.codigoExibido}` : '', r.observacoes]
+        .filter(Boolean)
+        .join(' | '),
+      historico: [{ dataIso: nowIso, evento: `Migrado da ficha legada (${r.data})` }],
+      criadoEm: nowIso,
+      atualizadoEm: nowIso,
+    };
+  });
+}
+
 function normalizeState(raw: Partial<AppPersistState> | null | undefined): AppPersistState {
   if (!raw || typeof raw !== 'object') return DEFAULT_STATE;
+  const serviceRecords = Array.isArray(raw.serviceRecords) ? raw.serviceRecords : [];
+  const rawJobs = Array.isArray(raw.serviceJobs) ? raw.serviceJobs : [];
+  const serviceJobs =
+    rawJobs.length > 0 || serviceRecords.length === 0
+      ? rawJobs
+      : migrateLegacyServiceRecords(serviceRecords);
+
   return {
     favorites: Array.isArray(raw.favorites) ? raw.favorites : [],
     checklists: raw.checklists && typeof raw.checklists === 'object' ? raw.checklists : {},
     notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {},
     recentIds: Array.isArray(raw.recentIds) ? raw.recentIds : [],
-    serviceRecords: Array.isArray(raw.serviceRecords) ? raw.serviceRecords : [],
+    serviceRecords,
+    customers: Array.isArray(raw.customers) ? raw.customers : [],
+    customerEquipments: Array.isArray(raw.customerEquipments) ? raw.customerEquipments : [],
+    serviceJobs,
+    materialLists: Array.isArray(raw.materialLists) ? raw.materialLists : [],
+    quotations: Array.isArray(raw.quotations) ? raw.quotations : [],
+    maintenanceReminders: Array.isArray(raw.maintenanceReminders) ? raw.maintenanceReminders : [],
     theme: raw.theme === 'light' ? 'light' : 'dark',
     fontScale: raw.fontScale === 'large' ? 'large' : 'normal',
     customCards: Array.isArray(raw.customCards) ? raw.customCards : [],
@@ -90,19 +155,36 @@ function openDatabase(): Promise<IDBDatabase | null> {
   });
 }
 
-export async function loadAppStateAsync(): Promise<AppPersistState> {
-  // 1. Tenta IndexedDB primeiro
+export async function loadAppStateAsync(userId: string | null = null): Promise<AppPersistState> {
+  const userKey = getStorageKeyForUser(userId);
+
+  // 1. Tenta IndexedDB isolado por usuário
   const db = await openDatabase();
   if (db) {
     try {
       const idbData = await new Promise<Partial<AppPersistState> | undefined>((resolve) => {
         const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+        const req = tx.objectStore(STORE_NAME).get(userKey);
         req.onsuccess = () => resolve(req.result as Partial<AppPersistState> | undefined);
         req.onerror = () => resolve(undefined);
       });
       if (idbData) {
         return normalizeState(idbData);
+      }
+
+      // Migração não destrutiva de estado legado (somente se não houver escopo de outro usuário)
+      if (!userId) {
+        const legacyIdbData = await new Promise<Partial<AppPersistState> | undefined>((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(LEGACY_STATE_KEY);
+          req.onsuccess = () => resolve(req.result as Partial<AppPersistState> | undefined);
+          req.onerror = () => resolve(undefined);
+        });
+        if (legacyIdbData) {
+          const normalized = normalizeState(legacyIdbData);
+          await saveAppStateAsync(normalized, null);
+          return normalized;
+        }
       }
     } catch {
       // Fallback para localStorage
@@ -111,12 +193,22 @@ export async function loadAppStateAsync(): Promise<AppPersistState> {
     }
   }
 
-  // 2. Migra dados existentes do localStorage (v2 e legado v1.0 sem perda de dados)
+  // 2. Fallback no localStorage isolado por usuário
   try {
+    const rawUser = window.localStorage.getItem(userKey);
+    if (rawUser) {
+      const parsed = normalizeState(JSON.parse(rawUser) as Partial<AppPersistState>);
+      await saveAppStateAsync(parsed, userId);
+      return parsed;
+    }
+
+    // Não vaza dados legados sem dono para uma conta autenticada diferente
+    if (userId) return DEFAULT_STATE;
+
     const raw = window.localStorage.getItem(LEGACY_KEY);
     if (raw) {
       const parsed = normalizeState(JSON.parse(raw) as Partial<AppPersistState>);
-      await saveAppStateAsync(parsed);
+      await saveAppStateAsync(parsed, null);
       return parsed;
     }
 
@@ -139,7 +231,7 @@ export async function loadAppStateAsync(): Promise<AppPersistState> {
         favorites: Array.isArray(migratedFavorites) ? (migratedFavorites as string[]) : [],
         checklists: migratedChecklists,
       });
-      await saveAppStateAsync(migrated);
+      await saveAppStateAsync(migrated, null);
       return migrated;
     }
   } catch {
@@ -149,20 +241,30 @@ export async function loadAppStateAsync(): Promise<AppPersistState> {
   return DEFAULT_STATE;
 }
 
-export function loadAppStateSync(): AppPersistState {
+export function loadAppStateSync(userId: string | null = null): AppPersistState {
+  if (typeof window === 'undefined') return DEFAULT_STATE;
+  const userKey = getStorageKeyForUser(userId);
   try {
-    const raw = window.localStorage.getItem(LEGACY_KEY);
-    if (raw) return normalizeState(JSON.parse(raw) as Partial<AppPersistState>);
+    const rawUser = window.localStorage.getItem(userKey);
+    if (rawUser) return normalizeState(JSON.parse(rawUser) as Partial<AppPersistState>);
+    if (!userId) {
+      const raw = window.localStorage.getItem(LEGACY_KEY);
+      if (raw) return normalizeState(JSON.parse(raw) as Partial<AppPersistState>);
+    }
   } catch {
     // Ignora
   }
   return DEFAULT_STATE;
 }
 
-export async function saveAppStateAsync(state: AppPersistState): Promise<void> {
-  // Espelha no localStorage para carregamento inicial instantâneo e compatibilidade
+export async function saveAppStateAsync(
+  state: AppPersistState,
+  userId: string | null = null
+): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const userKey = getStorageKeyForUser(userId);
   try {
-    window.localStorage.setItem(LEGACY_KEY, JSON.stringify(state));
+    window.localStorage.setItem(userKey, JSON.stringify(state));
   } catch {
     // Ignora
   }
@@ -172,7 +274,7 @@ export async function saveAppStateAsync(state: AppPersistState): Promise<void> {
   try {
     await new Promise<void>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(state, STATE_KEY);
+      tx.objectStore(STORE_NAME).put(state, userKey);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });
@@ -183,13 +285,61 @@ export async function saveAppStateAsync(state: AppPersistState): Promise<void> {
   }
 }
 
+/**
+ * Limpa dados privados em sessão/cache ao sair da conta ou trocar de usuário
+ * e solicita limpeza de caches privados ao Service Worker.
+ */
+export async function purgePrivateLocalSessionData(userId?: string | null): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.clear();
+    if (userId) {
+      window.localStorage.removeItem(getStorageKeyForUser(userId));
+    }
+  } catch {
+    // Ignora
+  }
+
+  if (userId) {
+    const db = await openDatabase();
+    if (db) {
+      try {
+        await new Promise<void>((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(getStorageKeyForUser(userId));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch {
+        // Ignora
+      } finally {
+        db.close();
+      }
+    }
+  }
+
+  try {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_PRIVATE_CACHES' });
+    }
+  } catch {
+    // Ignora
+  }
+}
+
 export function validateBackupPayload(rawText: string): AppPersistState | null {
   try {
     const parsed = JSON.parse(rawText) as unknown;
     if (!parsed || typeof parsed !== 'object') return null;
     const obj = parsed as Partial<AppPersistState>;
-    // Validação mínima de formato esperado
-    if (!('favorites' in obj) && !('checklists' in obj) && !('serviceRecords' in obj)) {
+    if (
+      !('favorites' in obj) &&
+      !('checklists' in obj) &&
+      !('serviceRecords' in obj) &&
+      !('serviceJobs' in obj) &&
+      !('materialLists' in obj) &&
+      !('quotations' in obj)
+    ) {
       return null;
     }
     return normalizeState(obj);
