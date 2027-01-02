@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { processKiwifyWebhook } from '../../server/kiwifyWebhook';
-import { checkRateLimit } from '../../server/rateLimit';
+import { processKiwifyWebhook } from '../../server/kiwifyWebhook.js';
+import { checkRateLimit } from '../../server/rateLimit.js';
 import {
   createSupabaseServiceClient,
   SupabaseCommerceRepository,
-} from '../../server/supabaseAdmin';
+} from '../../server/supabaseAdmin.js';
 
 export const config = {
   api: {

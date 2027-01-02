@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { evaluateUserAccess } from '../../server/accessService';
-import { checkRateLimit } from '../../server/rateLimit';
+import { evaluateUserAccess } from '../../server/accessService.js';
+import { checkRateLimit } from '../../server/rateLimit.js';
 import {
   createSupabaseServiceClient,
   SupabaseCommerceRepository,
   verifyBearerUser,
-} from '../../server/supabaseAdmin';
+} from '../../server/supabaseAdmin.js';
 
 function sendJson(res: ServerResponse, status: number, payload: Record<string, unknown>) {
   res.statusCode = status;

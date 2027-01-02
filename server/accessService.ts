@@ -3,7 +3,7 @@ import type {
   EntitlementRecord,
   ServerUserRole,
   UserAccessSummary,
-} from './types';
+} from './types.js';
 
 export const APP_ENTITLEMENT_KEY = 'app_central_split_pro';
 export const BASIC_PDF_ENTITLEMENT_KEY = 'instala_split_pro';

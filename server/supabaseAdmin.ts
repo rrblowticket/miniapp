@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildEnvProductMappings } from './kiwifyWebhook';
+import { buildEnvProductMappings } from './kiwifyWebhook.js';
 import type {
   ApprovedTechnicalReferenceDTO,
   AuditLogRecord,
@@ -11,7 +11,7 @@ import type {
   TechnicalReviewRecord,
   UserProfileRecord,
   WebhookEventRecord,
-} from './types';
+} from './types.js';
 
 const SECRET_KEY_PREFIX = 'sb_secret_';
 

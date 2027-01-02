@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { evaluateUserAccess } from '../accessService';
-import { processKiwifyWebhook, verifyKiwifyHmacSha1 } from '../kiwifyWebhook';
-import type { ProductMapping } from '../types';
-import { InMemoryCommerceRepository } from './helpers/inMemoryCommerceRepository';
+import { evaluateUserAccess } from '../accessService.js';
+import { processKiwifyWebhook, verifyKiwifyHmacSha1 } from '../kiwifyWebhook.js';
+import type { ProductMapping } from '../types.js';
+import { InMemoryCommerceRepository } from './helpers/inMemoryCommerceRepository.js';
 
 const TEST_TOKEN = 'kiwify-token-de-teste';
 

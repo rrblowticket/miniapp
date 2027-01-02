@@ -8,7 +8,7 @@ import type {
   TechnicalReviewRecord,
   UserProfileRecord,
   WebhookEventRecord,
-} from '../../types';
+} from '../../types.js';
 
 /**
  * Repositório em memória exclusivo para testes automatizados isolados.

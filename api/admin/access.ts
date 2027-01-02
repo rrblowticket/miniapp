@@ -2,13 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   handleAdminGrantOrRevoke,
   handleAdminUpdateProductMapping,
-} from '../../server/accessService';
-import { checkRateLimit } from '../../server/rateLimit';
+} from '../../server/accessService.js';
+import { checkRateLimit } from '../../server/rateLimit.js';
 import {
   createSupabaseServiceClient,
   SupabaseCommerceRepository,
   verifyBearerUser,
-} from '../../server/supabaseAdmin';
+} from '../../server/supabaseAdmin.js';
 
 function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {

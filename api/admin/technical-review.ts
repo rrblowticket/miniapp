@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleTechnicalReviewDecision } from '../../server/accessService';
-import { getAllPendingCatalogItems } from '../../server/data/pendingCatalog';
-import { checkRateLimit } from '../../server/rateLimit';
+import { handleTechnicalReviewDecision } from '../../server/accessService.js';
+import { getAllPendingCatalogItems } from '../../server/data/pendingCatalog.js';
+import { checkRateLimit } from '../../server/rateLimit.js';
 import {
   createSupabaseServiceClient,
   SupabaseCommerceRepository,
   verifyBearerUser,
-} from '../../server/supabaseAdmin';
+} from '../../server/supabaseAdmin.js';
 
 function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {

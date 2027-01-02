@@ -6,7 +6,7 @@ import {
   PENDING_DIAGNOSTIC_CARDS,
   PENDING_ERROR_CODES,
   PENDING_INSTALLATION_RECORDS,
-} from '../data/pendingCatalog';
+} from '../data/pendingCatalog.js';
 
 describe('Fase 07 & 09 — Isolamento Físico do Catálogo e Segurança do Bundle dist/', () => {
   it('preserva integralmente os 43 registros pendentes exclusivamente no servidor', () => {

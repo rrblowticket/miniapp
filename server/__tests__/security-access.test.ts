@@ -6,15 +6,15 @@ import {
   handleAdminGrantOrRevoke,
   handleTechnicalReviewDecision,
   ORDER_BUMP_ENTITLEMENT_KEY,
-} from '../accessService';
-import { checkRateLimit, resetRateLimitsForTests } from '../rateLimit';
+} from '../accessService.js';
+import { checkRateLimit, resetRateLimitsForTests } from '../rateLimit.js';
 import {
   createApiKeyOnlyFetch,
   createSupabaseServiceClient,
   isValidSupabaseSecretKey,
   verifyBearerUser,
-} from '../supabaseAdmin';
-import { InMemoryCommerceRepository } from './helpers/inMemoryCommerceRepository';
+} from '../supabaseAdmin.js';
+import { InMemoryCommerceRepository } from './helpers/inMemoryCommerceRepository.js';
 
 describe('Fase 08 & 09 — Matriz de 7 Perfis, SoD, Rate Limit e Auditoria', () => {
   it('valida corretamente a matriz de permissões dos 7 perfis de homologação', async () => {
