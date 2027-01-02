@@ -368,11 +368,15 @@ await checkEntitlementRpc('bump', 'ferramentas_tecnico_moderno', true);
 for (const k of ['noLic', 'basic', 'revoked', 'bump']) {
   const { error } = await clients[k].from('customers').insert({
     user_id: usersByKey[k].userId,
-    full_name: `Bloqueado ${k}`,
+    name: `Bloqueado ${k}`,
   });
-  assertCondition(`customers.insert blocked for ${k}`, Boolean(error));
+  assertCondition(
+    `customers.insert blocked by RLS for ${k}`,
+    Boolean(error) && (error.code === '42501' || /row-level security/i.test(error.message ?? '')),
+    `erro inesperado: ${JSON.stringify(error)}`
+  );
 }
-console.log('  OK: RPCs de licença e bloqueio RLS em customers confirmados para todos os perfis.');
+console.log('  OK: RPCs de licença e bloqueio RLS (42501) em customers confirmados para todos os perfis.');
 
 console.log('8) Verificando isolamento entre usuários + concessão e revogação ao vivo...');
 let customerAId = null;
@@ -382,8 +386,8 @@ try {
   // Full cria Customer A
   const { data: custA, error: custAErr } = await clients.full
     .from('customers')
-    .insert({ user_id: usersByKey.full.userId, full_name: 'Cliente Isolamento A' })
-    .select('id, full_name')
+    .insert({ user_id: usersByKey.full.userId, name: 'Cliente Isolamento A' })
+    .select('id, name')
     .single();
   assertNoError('customers.insert(full -> A)', custAErr);
   customerAId = custA.id;
@@ -411,8 +415,8 @@ try {
   // noLic agora cria seu próprio Customer B
   const { data: custB, error: custBErr } = await clients.noLic
     .from('customers')
-    .insert({ user_id: usersByKey.noLic.userId, full_name: 'Cliente Isolamento B' })
-    .select('id, full_name')
+    .insert({ user_id: usersByKey.noLic.userId, name: 'Cliente Isolamento B' })
+    .select('id, name')
     .single();
   assertNoError('customers.insert(noLic after grant -> B)', custBErr);
   customerBId = custB.id;
@@ -427,18 +431,18 @@ try {
 
   const { data: crossUpd, error: crossUpdErr } = await clients.noLic
     .from('customers')
-    .update({ full_name: 'TAMPERED' })
+    .update({ name: 'TAMPERED' })
     .eq('id', customerAId)
     .select('id');
   assertCondition('cross-user UPDATE blocked', Boolean(crossUpdErr) || (crossUpd ?? []).length === 0);
 
   const { data: verifyA, error: verifyAErr } = await adminClient
     .from('customers')
-    .select('full_name')
+    .select('name')
     .eq('id', customerAId)
     .single();
   assertNoError('admin verify Customer A', verifyAErr);
-  assertCondition('Customer A intact', verifyA?.full_name === 'Cliente Isolamento A');
+  assertCondition('Customer A intact', verifyA?.name === 'Cliente Isolamento A');
 
   // Admin revoga a licença temporária
   const { error: revErr } = await adminClient
@@ -451,10 +455,15 @@ try {
 
   const { error: insertAfterRevErr } = await clients.noLic.from('customers').insert({
     user_id: usersByKey.noLic.userId,
-    full_name: 'Bloqueado após revogação',
+    name: 'Bloqueado após revogação',
   });
-  assertCondition('customers.insert blocked after revoke', Boolean(insertAfterRevErr));
-  console.log('  OK: isolamento entre usuários, concessão e revogação ao vivo validados!');
+  assertCondition(
+    'customers.insert blocked by RLS after revoke',
+    Boolean(insertAfterRevErr) &&
+      (insertAfterRevErr.code === '42501' || /row-level security/i.test(insertAfterRevErr.message ?? '')),
+    `erro inesperado: ${JSON.stringify(insertAfterRevErr)}`
+  );
+  console.log('  OK: isolamento entre usuários, concessão e revogação ao vivo validados (RLS 42501 confirmado)!');
 } finally {
   if (customerAId) {
     const { error } = await adminClient.from('customers').delete().eq('id', customerAId);
